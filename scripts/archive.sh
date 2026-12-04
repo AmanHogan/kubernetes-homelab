@@ -21,7 +21,7 @@ STAMP=$(date +%Y-%m-%d)
 OUT="${ARCHIVE_DIR:-$HOME/homelab-archive}/$STAMP"
 NODES=("k3s-server:100.112.249.53" "k3s-agent:100.122.47.108" "k3s-agent-2:100.89.108.57")
 # Namespaces that hold platform/app resources (system ones are rebuilt by installers)
-APP_NS=(data-platform cicd cloudflare commitments c4-diagram tracker kubenex proxmox-visualizer portfolio)
+APP_NS=(data-platform cicd cloudflare stream commitments c4-diagram tracker kubenex proxmox-visualizer portfolio)
 
 umask 077
 mkdir -p "$OUT"

@@ -3,7 +3,7 @@
 A self-guided roadmap for building Phases 5–9 of this platform (MinIO → Kafka →
 Spark/Delta → JupyterHub → MLflow) **while actually learning the technologies**.
 
-This doc is the companion to [`PLAN.md`](../PLAN.md). `PLAN.md` says *what* to
+This doc is the companion to [`PLAN.md`](PLAN.md). `PLAN.md` says *what* to
 deploy; this doc says *what to learn first*, *where to learn it*, and *how to know
 you understood it*. Build it yourself — use Claude as a tutor/debugger, not a
 ghostwriter.

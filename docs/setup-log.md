@@ -1,6 +1,11 @@
 # Setup Log
 
-This is a running record of the exact steps taken so far, in order, including any gotchas hit and how they were resolved. Use this as the source of truth for "what's actually been done" — `PLAN.md` describes the intended plan, this file describes what actually happened.
+> **History.** This is the original setup log, written while the cluster was
+> built (June 2026). Some IPs, hardware, and apps in it are out of date. For
+> the cluster as it is now, see the [README](../README.md). To rebuild it, use
+> [rebuild.md](rebuild.md).
+
+This is a running record of the exact steps taken so far, in order, including any gotchas hit and how they were resolved. Use this as the source of truth for "what's actually been done" — `PLAN.md` (now `archive/docs/PLAN.md`) describes the intended plan, this file describes what actually happened.
 
 ---
 

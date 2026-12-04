@@ -53,7 +53,15 @@ for r in "$SAVE"/helm/*.release; do
 done
 
 echo "3/3 ArgoCD Applications..."
-apply -f "$SAVE/argocd-apps.json"
+# Apps whose manifests were moved to archive/ in git: point ArgoCD at the new
+# path. Saves made before the move still say manifests/<app>.
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+moved=$(cd "$REPO" && find archive/manifests -mindepth 1 -maxdepth 1 -type d 2>/dev/null \
+  | sed 's#^archive/##' | jq -R . | jq -s .)
+jq --argjson moved "${moved:-[]}" '.items |= map(
+  if (.spec.source.path as $p | $moved | index($p)) != null
+  then .spec.source.path = "archive/" + .spec.source.path else . end)' \
+  "$SAVE/argocd-apps.json" | apply -f -
 echo "  $(jq -r '[.items[].metadata.name] | join(", ")' "$SAVE/argocd-apps.json")"
 
 echo "Done. Pods take a few minutes to start. Watch them with:"

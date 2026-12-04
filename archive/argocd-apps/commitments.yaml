@@ -1,19 +1,20 @@
-# Reference manifest — apply once (or copy into the infra repo at
-# k3s-data-platform/argocd-apps/proxmox-visualizer.yaml) so ArgoCD watches this path.
+# ArgoCD Application: watches manifests/commitments in this infra repo and keeps
+# the cluster in sync with it. Apply this once; after that, any change Jenkins
+# pushes to that path auto-deploys.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: proxmox-visualizer
+  name: commitments
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: https://github.com/AmanHogan/k3s-data-platform.git
     targetRevision: master
-    path: manifests/proxmox-visualizer
+    path: archive/manifests/commitments
   destination:
     server: https://kubernetes.default.svc
-    namespace: proxmox-visualizer
+    namespace: commitments
   syncPolicy:
     automated:
       prune: true

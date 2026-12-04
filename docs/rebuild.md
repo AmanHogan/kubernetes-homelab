@@ -4,6 +4,9 @@ This guide rebuilds the whole cluster from this repo plus one archive folder.
 It does **not** restore data. Postgres tables, MinIO files, MongoDB, and the
 images in the local registry start empty.
 
+Steps 1–3 and 5 rebuild the cluster as it runs now (see the README). Step 4,
+the data platform, is optional: it was torn down on 2026-10-25.
+
 `docs/setup-log.md` explains *why* each step exists. This file is the short,
 current version: the right IPs, 3 nodes, and pinned versions.
 
@@ -129,11 +132,13 @@ kubectl apply -f platform/metallb/metallb-config.yaml
 
 # Namespaces
 kubectl apply -f platform/namespaces.yaml
-for ns in argocd cloudflare commitments c4-diagram tracker kubenex proxmox-visualizer; do
+for ns in argocd cloudflare stream; do
   kubectl create namespace $ns --dry-run=client -o yaml | kubectl apply -f -
 done
 
-# Secrets (all 9 app secrets, from the archive)
+# Secrets, from the archive. secrets.json also holds the secrets of apps that
+# are torn down. kubectl prints "namespaces ... not found" for those and still
+# applies the rest. Make those namespaces first if you plan to restore the apps.
 kubectl apply -f ~/homelab-archive/<date>/secrets.json
 
 # Registry
@@ -152,7 +157,6 @@ helm repo add minio https://charts.min.io/
 helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
 helm repo update
 helm install jenkins jenkins/jenkins --version 5.9.25 -n cicd -f platform/jenkins/values.yaml
-helm install minio minio/minio --version 5.4.0 -n data-platform -f platform/minio/values.yaml
 helm install headlamp headlamp/headlamp --version 0.42.0 -n kube-system
 kubectl patch svc headlamp -n kube-system \
   -p '{"spec":{"type":"NodePort","ports":[{"name":"http","port":80,"nodePort":32526}]}}'
@@ -162,11 +166,14 @@ kubectl apply -f platform/headlamp/headlamp-admin.yaml
 kubectl apply -f platform/cloudflare/cloudflared.yaml
 ```
 
-## 4. Data platform
+## 4. Data platform (optional)
 
-Apply in this order. Each one depends on the one before it.
+The easy way is `scripts/apps-up.sh` (see the last section). To build it from
+the repo instead, apply in this order. Each one depends on the one before it.
 
 ```bash
+kubectl create namespace kubenex
+helm install minio minio/minio --version 5.4.0 -n data-platform -f platform/minio/values.yaml
 kubectl apply -f platform/postgres/postgres.yaml
 kubectl -n data-platform rollout status deploy/postgres --timeout=5m
 
@@ -179,19 +186,23 @@ kubectl apply -f platform/jupyterhub/jupyterhub.yaml
 ~/dev/kubenex/deploy/sql-gateway/deploy.sh
 ```
 
-MinIO was installed in step 3. Its chart creates the 4 buckets on first boot.
+MinIO's chart creates the 4 buckets on first boot. Then add the Kubenex app:
+`kubectl apply -f argocd-apps/kubenex.yaml`. Before that, fix `JUPYTER_URL` in
+`manifests/kubenex/deployment.yaml`: it says port 8000, but Jupyter listens on 8888.
 
 ## 5. Apps (GitOps)
 
 ```bash
-kubectl apply -f argocd-apps/
+kubectl apply -f argocd-apps/stream-kubenex.yaml
 ```
 
-ArgoCD syncs each app from git. **The app pods stay in `ImagePullBackOff`
-until their images are rebuilt**, because the new registry is empty. Rebuild
-each image (`kubenex`, `commitments`, `c4-diagram`, `proxmox-visualizer`,
-`tracker`, `stream-kubenex`) with its Jenkins pipeline, or build and push it
-from the Mac. The tags must match `manifests/<app>/deployment.yaml`.
+ArgoCD syncs the app from git. **The pod stays in `ImagePullBackOff` until
+its image is rebuilt**, because the new registry is empty. Run the
+stream-kubenex Jenkins job (or kubenex's, if you restored the data platform).
+The tag must match `manifests/<app>/deployment.yaml`.
+
+Old apps (c4-diagram, commitments, tracker, proxmox-visualizer) are in
+`archive/`. See `archive/README.md` to bring one back.
 
 `stream-kubenex` also needs its API token Secret before its pod can start
 (see `manifests/stream-kubenex/secret.yaml.example`):
@@ -230,7 +241,10 @@ Update `HOMELAB-ACCESS.md` with the new values.
 
 The project apps (kubenex, tracker, proxmox-visualizer, c4-diagram,
 commitments, data-platform, portfolio) can be removed and restored without
-touching the infrastructure. The list lives in `scripts/apps.conf`.
+touching the infrastructure. The list lives in `scripts/apps.conf`. They were
+saved and removed on 2026-10-25. stream-kubenex is not in the list: it runs now.
+`apps-up.sh` points ArgoCD at `archive/manifests/<app>` for the apps that
+were moved to `archive/`.
 
 ```bash
 scripts/apps-save.sh    # save them exactly as they run now (no data)

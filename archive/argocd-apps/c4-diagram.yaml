@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: https://github.com/AmanHogan/k3s-data-platform.git
     targetRevision: master
-    path: manifests/c4-diagram
+    path: archive/manifests/c4-diagram
   destination:
     server: https://kubernetes.default.svc
     namespace: c4-diagram
