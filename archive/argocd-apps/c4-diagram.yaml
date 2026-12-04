@@ -9,7 +9,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/AmanHogan/k3s-data-platform.git
+    repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
     targetRevision: master
     path: archive/manifests/c4-diagram
   destination:

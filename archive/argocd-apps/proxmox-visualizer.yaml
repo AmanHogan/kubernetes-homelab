@@ -1,5 +1,5 @@
 # Reference manifest — apply once (or copy into the infra repo at
-# k3s-data-platform/argocd-apps/proxmox-visualizer.yaml) so ArgoCD watches this path.
+# kubernetes-homelab/argocd-apps/proxmox-visualizer.yaml) so ArgoCD watches this path.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -8,7 +8,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/AmanHogan/k3s-data-platform.git
+    repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
     targetRevision: master
     path: archive/manifests/proxmox-visualizer
   destination:

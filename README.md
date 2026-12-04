@@ -1,9 +1,11 @@
-# k3s Data Platform
+# Kubernetes Homelab
 
 A bare-metal homelab: a 3-node k3s Kubernetes cluster on Proxmox VE, with
 in-cluster CI/CD (Jenkins, a registry, ArgoCD) and remote access through
 Tailscale and Cloudflare. Every part is self-hosted and built from scratch,
 as a learning project.
+
+This repo was called `k3s-data-platform` until December 2026.
 
 The repo has two stories:
 
@@ -169,7 +171,7 @@ empty), and the portfolio site. Old docs listed Longhorn; storage is
 ## Repo layout
 
 ```
-k3s-data-platform/
+kubernetes-homelab/
 ├── argocd-apps/
 │   ├── stream-kubenex.yaml        # running
 │   └── kubenex.yaml               # data platform UI (stopped)
