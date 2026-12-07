@@ -13,6 +13,7 @@ The repo has two stories:
 |---|---|---|
 | **Before:** June to October 2026 | A Databricks-style data platform (Spark, Hive metastore, MinIO, Airflow, Jupyter) with the [Kubenex](https://github.com/AmanHogan/kubenex) web UI, plus small web apps | Finished. Saved and torn down on 2026-10-25. Can be restored. |
 | **Now:** from October 2026 | The infrastructure, plus **stream-kubenex**: yt-dlp downloads streamed to a private Roku channel | Running |
+| **Next** | Portfolio on Cloudflare Pages, a TrueNAS NAS, Jellyfin, and a private drive (OpenCloud) reached over Tailscale | Planned: [`docs/roadmap.md`](docs/roadmap.md) |
 
 **Last updated:** 2026-12-04 (checked against the live cluster)
 
@@ -106,6 +107,18 @@ Secrets never go through this flow. Only `.example` files are in git.
 
 ---
 
+## Next: the roadmap
+
+![Homelab target after the roadmap](docs/diagrams/homelab-target.drawio.svg)
+
+The plan is in [`docs/roadmap.md`](docs/roadmap.md): a portfolio on
+Cloudflare Pages, then a 4-bay TrueNAS NAS (2 × 8 TB mirror) with Jellyfin,
+NFS storage and VM backups for the cluster, and a private drive (OpenCloud
+with Keycloak, plus a Python companion service). Remote access uses Tailscale
+only. Nothing in it is built yet.
+
+---
+
 ## Before: the data platform (June to October 2026)
 
 The goal was to learn how a lakehouse platform fits together by building
@@ -162,8 +175,7 @@ Images must be rebuilt if the registry was reset.
 
 Planned but never built: Kafka, Delta Lake, MLflow (its database and bucket
 were created but never used), monitoring (the `monitoring` namespace is
-empty), and the portfolio site. Old docs listed Longhorn; storage is
-`local-path`. The original plan is in
+empty), and the portfolio site. The original plan is in
 [`archive/docs/PLAN.md`](archive/docs/PLAN.md).
 
 ---
@@ -187,6 +199,7 @@ kubernetes-homelab/
 │   ├── apps-save.sh apps-down.sh apps-up.sh apps.conf   # save, remove, restore the project apps
 ├── docs/
 │   ├── diagrams/                  # draw.io diagrams (.drawio.svg)
+│   ├── roadmap.md                 # next: portfolio, NAS, Jellyfin, OpenCloud
 │   ├── rebuild.md                 # rebuild the cluster from zero
 │   ├── setup-log.md               # the original step-by-step setup log
 │   └── hp-node-3-thermal-fix.md   # pve3 freeze: cause and fix
