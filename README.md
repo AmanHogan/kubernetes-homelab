@@ -13,7 +13,7 @@ The repo has two stories:
 |---|---|---|
 | **Before:** June to October 2026 | A Databricks-style data platform (Spark, Hive metastore, MinIO, Airflow, Jupyter) with the [Kubenex](https://github.com/AmanHogan/kubenex) web UI, plus small web apps | Finished. Saved and torn down on 2026-10-25. Can be restored. |
 | **Now:** from October 2026 | The infrastructure, plus **stream-kubenex**: yt-dlp downloads streamed to a private Roku channel | Running |
-| **Next** | Portfolio on Cloudflare Pages, a TrueNAS NAS, Jellyfin, and a private drive (OpenCloud) reached over Tailscale | Planned: [`docs/roadmap.md`](docs/roadmap.md) |
+| **Next** | Portfolio on Cloudflare Pages, a NAS for storage, and Jellyfin plus a private drive (OpenCloud) on the cluster, reached over Tailscale | Planned: [`docs/roadmap.md`](docs/roadmap.md) |
 
 **Last updated:** 2026-12-04 (checked against the live cluster)
 
@@ -112,10 +112,11 @@ Secrets never go through this flow. Only `.example` files are in git.
 ![Homelab target after the roadmap](docs/diagrams/homelab-target.drawio.svg)
 
 The plan is in [`docs/roadmap.md`](docs/roadmap.md): a portfolio on
-Cloudflare Pages, then a 4-bay TrueNAS NAS (2 × 8 TB mirror) with Jellyfin,
-NFS storage and VM backups for the cluster, and a private drive (OpenCloud
-with Keycloak, plus a Python companion service). Remote access uses Tailscale
-only. Nothing in it is built yet.
+Cloudflare Pages, then a NAS that only stores files (UGREEN DH4300 Plus,
+2 × 4 TB mirror) with NFS shares for the cluster and VM backups. The cluster
+runs the apps: Jellyfin (on the Intel GPU of k3s-agent-2) and a private drive
+(OpenCloud with Keycloak, plus a Python companion service). Remote access
+uses Tailscale only. Nothing in it is built yet.
 
 ---
 
