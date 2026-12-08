@@ -166,11 +166,9 @@ Each Application deploys one part:
 | `cloudflared` | Cloudflare tunnel | `platform/cloudflare/` |
 | `stream-kubenex` | The stream app | `apps/stream-kubenex/overlays/prod` |
 
-`stream-kubenex` syncs by itself. The others have automated sync turned off
-until their first sync is checked (`docs/roadmap.md`, Phase 2). On a new
-cluster nothing runs yet, so there is nothing to compare: open the ArgoCD UI
-and sync them in this order: `metallb`, `registry`, `jenkins`, `headlamp`,
-`cloudflared`. After Phase 2 is done, they all sync by themselves.
+All Applications sync by themselves. On a new cluster some fail at first
+(for example, MetalLB's IP pool before its webhook is up, or Services that
+wait for an IP). ArgoCD retries, and they turn Healthy within a few minutes.
 
 ## 4. Data platform (optional)
 

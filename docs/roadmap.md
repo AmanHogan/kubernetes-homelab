@@ -1,6 +1,6 @@
 # Roadmap: portfolio, NAS, media, and a private drive
 
-Written 2026-12-06. Phase 2 started on 2026-12-08; nothing else is built
+Written 2026-12-06. Phase 2 was done on 2026-12-08; nothing else is built
 yet. Do the phases in order. Each phase ends in something that works on its
 own, so you can stop after any phase.
 
@@ -39,7 +39,7 @@ k3s-agent-2) is down. The NAS keeps your files safe either way.
 |---|---|---|---|
 | 0. Checks and cleanup | Known upload speed and NAT type. No stale Cloudflare routes. | $0 | 1 evening |
 | 1. Portfolio | `https://amanhogan.com` served by Cloudflare Pages, updated on `git push` | $0 | 1–2 weekends |
-| 2. GitOps layout | ArgoCD installs everything from git, from one starting file | $0 | 1 evening |
+| 2. GitOps layout (**done 2026-12-08**) | ArgoCD installs everything from git, from one starting file | $0 | 1 evening |
 | 3. Buy the NAS | DH4300 Plus and 2 × 4 TB disks on the switch | about $790 | 1 order |
 | 4. NAS setup | A mirrored pool with NFS shares for media, k8s, and backups | $0 | 1 evening |
 | 5. Cluster storage and backups | StorageClass `nfs-nas`. Proxmox VM backups on the NAS. | $0 | 1 weekend |
@@ -198,7 +198,9 @@ read the path.
    ```
 
 Done when: `kubectl get applications -n argocd` shows 7 Applications, all
-Synced and Healthy with automated sync; `helm list -A` shows only Traefik;
+Synced and Healthy with automated sync (`stream-kubenex` stays OutOfSync
+until you delete `stream-data`: ArgoCD wants to prune it, and `Prune=false`
+stops it); `helm list -A` shows only Traefik;
 and a Jenkins build changes the stream app without any hand step.
 
 **Every phase after this one** adds a file to `argocd-apps/` and pushes. No

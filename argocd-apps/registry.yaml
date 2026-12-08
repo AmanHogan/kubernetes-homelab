@@ -14,8 +14,8 @@ spec:
     server: https://kubernetes.default.svc
     namespace: cicd
   syncPolicy:
-  # Automated sync is off on purpose for the first sync. This tool was installed
-  # by hand. Check the diff in the ArgoCD UI, sync once by hand, then turn on
-  # automated sync (see docs/roadmap.md, Phase 2).
+    automated:
+      prune: true
+      selfHeal: true
     syncOptions:
       - CreateNamespace=true
