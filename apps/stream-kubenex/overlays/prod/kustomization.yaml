@@ -1,0 +1,17 @@
+# The stream app in production: the homelab cluster, which serves the Roku.
+# ArgoCD deploys this folder (argocd-apps/stream-kubenex.yaml).
+#
+# Jenkins in the stream-kubenex repo sets newTag after each build, with
+#   kustomize edit set image 192.168.4.245:5001/stream-kubenex:<tag>
+# Do not edit the tag by hand.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../../base
+labels:
+- includeSelectors: false
+  pairs:
+    environment: prod
+images:
+- name: 192.168.4.245:5001/stream-kubenex
+  newTag: 12-0b4cd5c

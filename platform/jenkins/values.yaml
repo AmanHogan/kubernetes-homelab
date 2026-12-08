@@ -1,6 +1,5 @@
-# Jenkins Helm values for the k3s data platform.
-# Chart: jenkins/jenkins  (https://charts.jenkins.io)
-# Namespace: cicd
+# Jenkins Helm values. ArgoCD installs the chart with this file
+# (argocd-apps/jenkins.yaml: chart jenkins/jenkins 5.9.25, namespace cicd).
 #
 # Access: via `kubectl port-forward -n cicd svc/jenkins 8080:8080` for now
 # (MetalLB LB IP is not directly reachable from the Mac over WiFi). The
@@ -38,9 +37,19 @@ controller:
       cpu: "2"
       memory: "4Gi"
 
-  # Keep the admin user/password in a chart-managed secret (retrieved below).
   admin:
     username: admin
+    # The login lives in the Secret "jenkins" (keys jenkins-admin-user and
+    # jenkins-admin-password), made by hand, never from git. Without this line
+    # the chart makes a random password each time ArgoCD renders it, and every
+    # sync would change the password. To make the Secret on a new cluster:
+    #   kubectl create secret generic jenkins -n cicd \
+    #     --from-literal=jenkins-admin-user=admin \
+    #     --from-literal=jenkins-admin-password="$(openssl rand -base64 18)"
+    existingSecret: jenkins
+
+  # The chart's "helm test" pod. ArgoCD does not run Helm tests.
+  testEnabled: false
 
 persistence:
   enabled: true

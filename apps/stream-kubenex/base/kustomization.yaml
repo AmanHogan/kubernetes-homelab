@@ -1,0 +1,29 @@
+# The stream app (Roku video server), as plain YAML. The image tag is set in
+# overlays/prod, not here. ArgoCD deploys the overlay, never this folder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - media-volume.yaml
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+
+# Standard labels on every object. includeSelectors: false keeps them out of
+# selectors: a Deployment's selector cannot change after it is created.
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: stream-kubenex
+      app.kubernetes.io/part-of: homelab
+
+# nginx settings live in a normal file. Kustomize adds a hash of the file to the
+# ConfigMap name (stream-nginx-<hash>) and updates the Deployment to match, so
+# a change to default.conf restarts the pod by itself.
+configMapGenerator:
+  - name: stream-nginx
+    namespace: stream
+    files:
+      - nginx/default.conf
+
+# The stream-api Secret is created by hand (see secret.yaml.example), never from git.

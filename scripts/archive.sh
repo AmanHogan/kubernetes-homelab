@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Archive everything needed to rebuild the cluster that git does NOT hold.
 #
-# Git already holds the manifests (platform/, manifests/, argocd-apps/).
+# Git already holds the manifests (bootstrap/, argocd-apps/, platform/, apps/).
 # This script captures the rest:
 #   secrets.json     every app Secret, cleaned so `kubectl apply` restores it
 #   helm-values/     the exact values each Helm release was installed with

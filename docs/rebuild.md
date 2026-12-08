@@ -7,6 +7,9 @@ images in the local registry start empty.
 Steps 1–3 and 5 rebuild the cluster as it runs now (see the README). Step 4,
 the data platform, is optional: it was torn down on 2026-10-25.
 
+Since 2026-12-08, ArgoCD installs everything after k3s. You install ArgoCD,
+restore the Secrets, and apply one starting file (`bootstrap/root-app.yaml`).
+
 `docs/setup-log.md` explains *why* each step exists. This file is the short,
 current version: the right IPs, 3 nodes, and pinned versions.
 
@@ -33,9 +36,9 @@ gpg -d ~/homelab-archive/<date>/secrets.json.gpg > ~/homelab-archive/<date>/secr
 | k3s | v1.36.2+k3s1 |
 | ArgoCD | v3.4.3 |
 | MetalLB | v0.14.8 |
-| Helm: jenkins | jenkins-5.9.25 |
-| Helm: minio | minio-5.4.0 |
-| Helm: headlamp | headlamp-0.42.0 |
+| Helm: jenkins | jenkins-5.9.25 (pinned in `argocd-apps/jenkins.yaml`) |
+| Helm: minio | minio-5.4.0 (archived) |
+| Helm: headlamp | headlamp-0.42.0 (pinned in `argocd-apps/headlamp.yaml`) |
 
 `versions.txt` in the archive has every image tag.
 
@@ -120,92 +123,96 @@ The Tailscale IP may change on a fresh Tailscale install. If it does,
 update the IP above, `platform/k3s/server-config.yaml`, and every
 `100.112.249.53` in the docs.
 
-## 3. Cluster add-ons
+## 3. ArgoCD and the starting file
+
+ArgoCD installs everything else from git. You only install ArgoCD by hand,
+make the namespaces that hold hand-made Secrets, restore those Secrets, and
+apply the starting file.
 
 **On the Mac**, from the repo root:
 
 ```bash
-# MetalLB
-kubectl apply -f https://raw.githubusercontent.com/metallb/metallb/v0.14.8/config/manifests/metallb-native.yaml
-kubectl -n metallb-system wait --for=condition=ready pod --all --timeout=180s
-kubectl apply -f platform/metallb/metallb-config.yaml
+# ArgoCD. --server-side is required: the ApplicationSet CRD is too large for
+# a normal apply, and without it the applicationset-controller crash-loops.
+kubectl create namespace argocd
+kubectl apply -n argocd --server-side --force-conflicts \
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.4.3/manifests/install.yaml
+kubectl patch svc argocd-server -n argocd \
+  -p '{"spec":{"type":"NodePort","ports":[{"name":"https","port":443,"nodePort":30789}]}}'
 
-# Namespaces
-kubectl apply -f platform/namespaces.yaml
-for ns in argocd cloudflare stream; do
-  kubectl create namespace $ns --dry-run=client -o yaml | kubectl apply -f -
-done
+# Namespaces for the Secrets below. ArgoCD takes them over later.
+for ns in cicd cloudflare stream; do kubectl create namespace $ns; done
 
 # Secrets, from the archive. secrets.json also holds the secrets of apps that
 # are torn down. kubectl prints "namespaces ... not found" for those and still
 # applies the rest. Make those namespaces first if you plan to restore the apps.
 kubectl apply -f ~/homelab-archive/<date>/secrets.json
 
-# Registry
-kubectl apply -f platform/registry/registry.yaml
-
-# ArgoCD. --server-side is required: the ApplicationSet CRD is too large for
-# a normal apply, and without it the applicationset-controller crash-loops.
-kubectl apply -n argocd --server-side --force-conflicts \
-  -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.4.3/manifests/install.yaml
-kubectl patch svc argocd-server -n argocd \
-  -p '{"spec":{"type":"NodePort","ports":[{"name":"https","port":443,"nodePort":30789}]}}'
-
-# Helm releases
-helm repo add jenkins https://charts.jenkins.io
-helm repo add minio https://charts.min.io/
-helm repo add headlamp https://kubernetes-sigs.github.io/headlamp/
-helm repo update
-helm install jenkins jenkins/jenkins --version 5.9.25 -n cicd -f platform/jenkins/values.yaml
-helm install headlamp headlamp/headlamp --version 0.42.0 -n kube-system
-kubectl patch svc headlamp -n kube-system \
-  -p '{"spec":{"type":"NodePort","ports":[{"name":"http","port":80,"nodePort":32526}]}}'
-kubectl apply -f platform/headlamp/headlamp-admin.yaml
-
-# Cloudflare tunnel (the token secret came from secrets.json)
-kubectl apply -f platform/cloudflare/cloudflared.yaml
+# The starting file. ArgoCD reads argocd-apps/ and creates one Application per file.
+kubectl apply -f bootstrap/root-app.yaml
 ```
+
+If `secrets.json` has no `cicd/jenkins` Secret (archives made before
+2026-12-08), make one. The command is in `platform/jenkins/values.yaml`.
+
+Each Application deploys one part:
+
+| Application | What it deploys | Source |
+|---|---|---|
+| `metallb` | Load balancer IPs `192.168.4.240–250` | `platform/metallb/` (vendor YAML, v0.14.8) |
+| `registry` | Image registry `192.168.4.245:5001` | `platform/registry/` |
+| `jenkins` | Jenkins in `cicd` | Helm chart 5.9.25 + `platform/jenkins/values.yaml` |
+| `headlamp` | Headlamp on NodePort 32526 | Helm chart 0.42.0 + `platform/headlamp/` |
+| `cloudflared` | Cloudflare tunnel | `platform/cloudflare/` |
+| `stream-kubenex` | The stream app | `apps/stream-kubenex/overlays/prod` |
+
+`stream-kubenex` syncs by itself. The others have automated sync turned off
+until their first sync is checked (`docs/roadmap.md`, Phase 2). On a new
+cluster nothing runs yet, so there is nothing to compare: open the ArgoCD UI
+and sync them in this order: `metallb`, `registry`, `jenkins`, `headlamp`,
+`cloudflared`. After Phase 2 is done, they all sync by themselves.
 
 ## 4. Data platform (optional)
 
-The easy way is `scripts/apps-up.sh` (see the last section). To build it from
-the repo instead, apply in this order. Each one depends on the one before it.
+The easy way is `scripts/apps-up.sh` (see the last section). Its files moved to
+`archive/` on 2026-12-08. To build it from the repo instead, apply in this
+order. Each one depends on the one before it.
 
 ```bash
+kubectl create namespace data-platform
 kubectl create namespace kubenex
-helm install minio minio/minio --version 5.4.0 -n data-platform -f platform/minio/values.yaml
-kubectl apply -f platform/postgres/postgres.yaml
+helm repo add minio https://charts.min.io/
+helm install minio minio/minio --version 5.4.0 -n data-platform -f archive/platform/minio/values.yaml
+kubectl apply -f archive/platform/postgres/postgres.yaml
 kubectl -n data-platform rollout status deploy/postgres --timeout=5m
 
-kubectl apply -f platform/spark/spark.yaml
-kubectl apply -f platform/spark-thrift/spark-thrift.yaml
-kubectl apply -f platform/airflow/airflow.yaml
-kubectl apply -f platform/jupyterhub/jupyterhub.yaml
+kubectl apply -f archive/platform/spark/spark.yaml
+kubectl apply -f archive/platform/spark-thrift/spark-thrift.yaml
+kubectl apply -f archive/platform/airflow/airflow.yaml
+kubectl apply -f archive/platform/jupyterhub/jupyterhub.yaml
 
 # SQL gateway (code lives in the kubenex repo)
 ~/dev/kubenex/deploy/sql-gateway/deploy.sh
 ```
 
 MinIO's chart creates the 4 buckets on first boot. Then add the Kubenex app:
-`kubectl apply -f argocd-apps/kubenex.yaml`. Before that, fix `JUPYTER_URL` in
-`manifests/kubenex/deployment.yaml`: it says port 8000, but Jupyter listens on 8888.
+`kubectl apply -f archive/argocd-apps/kubenex.yaml`. Before that, fix
+`JUPYTER_URL` in `archive/manifests/kubenex/deployment.yaml`: it says port
+8000, but Jupyter listens on 8888.
 
-## 5. Apps (GitOps)
+## 5. Apps
 
-```bash
-kubectl apply -f argocd-apps/stream-kubenex.yaml
-```
+The stream app came up in step 3. **Its pod stays in `ImagePullBackOff`
+until its image is rebuilt**, because the new registry is empty. Run the
+stream-kubenex Jenkins job. It builds the image and sets the tag in
+`apps/stream-kubenex/overlays/prod/kustomization.yaml`.
 
-ArgoCD syncs the app from git. **The pod stays in `ImagePullBackOff` until
-its image is rebuilt**, because the new registry is empty. Run the
-stream-kubenex Jenkins job (or kubenex's, if you restored the data platform).
-The tag must match `manifests/<app>/deployment.yaml`.
+Old apps (c4-diagram, commitments, tracker, proxmox-visualizer, kubenex) are
+in `archive/`. See `archive/README.md` to bring one back.
 
-Old apps (c4-diagram, commitments, tracker, proxmox-visualizer) are in
-`archive/`. See `archive/README.md` to bring one back.
-
-`stream-kubenex` also needs its API token Secret before its pod can start
-(see `manifests/stream-kubenex/secret.yaml.example`):
+`stream-kubenex` also needs its API token Secret before its pod can start.
+It comes back from `secrets.json`. If it is missing
+(see `apps/stream-kubenex/base/secret.yaml.example`):
 
 ```bash
 kubectl create secret generic stream-api -n stream --from-literal=token="$(openssl rand -hex 32)"
@@ -214,7 +221,7 @@ kubectl create secret generic stream-api -n stream --from-literal=token="$(opens
 `stream-kubenex` keeps its videos on an external SSD attached to pve3 and passed
 through to k3s-agent-2 (`scsi1`, by-id path), mounted at `/mnt/stream-media` via
 fstab with `nofail`. The pod only starts if `/mnt/stream-media/stream` exists,
-which it does only when the drive is mounted (`manifests/stream-kubenex/media-volume.yaml`).
+which it does only when the drive is mounted (`apps/stream-kubenex/base/media-volume.yaml`).
 
 Jenkins starts fresh: re-add the GitHub credentials and pipeline jobs
 (`setup-log.md` Phase 2).
@@ -227,7 +234,8 @@ kubectl get pods -A | grep -v -E "Running|Completed"
 kubectl get applications -n argocd
 ```
 
-New passwords for Jenkins and ArgoCD (other passwords came back from `secrets.json`):
+New password for ArgoCD, and the Headlamp token (the Jenkins password came
+back from `secrets.json`, or from the Secret you made in step 3):
 
 ```bash
 kubectl get secret jenkins -n cicd -o jsonpath='{.data.jenkins-admin-password}' | base64 -d

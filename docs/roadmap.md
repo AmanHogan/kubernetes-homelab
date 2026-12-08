@@ -1,7 +1,8 @@
 # Roadmap: portfolio, NAS, media, and a private drive
 
-Written 2026-12-06. Nothing here is built yet. Do the phases in order. Each
-phase ends in something that works on its own, so you can stop after any phase.
+Written 2026-12-06. Phase 2 started on 2026-12-08; nothing else is built
+yet. Do the phases in order. Each phase ends in something that works on its
+own, so you can stop after any phase.
 
 ![Homelab target](diagrams/homelab-target.drawio.svg)
 
@@ -18,6 +19,8 @@ phase ends in something that works on its own, so you can stop after any phase.
 | Proxmox cluster | **Not now** | A cluster does not pool storage. The main gain is HA for the k3s-server VM. Revisit later. |
 | VLANs | **Not now** | The eero cannot route VLANs. VLANs need a new router first. |
 | Longhorn | **Not used** | Storage is `local-path` now and NFS on the NAS later. |
+| Deploys | **ArgoCD installs everything from git.** Other people's software: the official Helm chart, a pinned version, and a settings file. Your own apps: Kustomize, with `base/` and `overlays/prod/` (one overlay per environment; `prod` is the homelab cluster). One starting file: `bootstrap/root-app.yaml`. | The company pattern. A rebuild is: install k3s, install ArgoCD, restore Secrets, apply one file. |
+| Secrets | **Made by hand** with `kubectl create secret`. Only `.example` files go in git. | Locked Secrets in git (Sealed Secrets) can come later. |
 
 **Trade-off you accepted:** media and the drive go down when the cluster (or
 k3s-agent-2) is down. The NAS keeps your files safe either way.
@@ -26,7 +29,7 @@ k3s-agent-2) is down. The NAS keeps your files safe either way.
 
 | What | Repo |
 |---|---|
-| This roadmap, NAS notes, cluster manifests (csi-driver-nfs, Intel GPU plugin, Tailscale operator, Jellyfin, OpenCloud, Keycloak), ArgoCD apps | `kubernetes-homelab` (this repo) |
+| This roadmap, NAS notes, ArgoCD Applications (`argocd-apps/`), settings for other people's software (`platform/<tool>/`), YAML for your own apps (`apps/<app>/`) | `kubernetes-homelab` (this repo) |
 | Portfolio site | `portfolio` (new repo) |
 | Python companion service | `kube-cloud` (its from-scratch drive design is replaced by OpenCloud) |
 
@@ -36,14 +39,15 @@ k3s-agent-2) is down. The NAS keeps your files safe either way.
 |---|---|---|---|
 | 0. Checks and cleanup | Known upload speed and NAT type. No stale Cloudflare routes. | $0 | 1 evening |
 | 1. Portfolio | `https://amanhogan.com` served by Cloudflare Pages, updated on `git push` | $0 | 1–2 weekends |
-| 2. Buy the NAS | DH4300 Plus and 2 × 4 TB disks on the switch | about $790 | 1 order |
-| 3. NAS setup | A mirrored pool with NFS shares for media, k8s, and backups | $0 | 1 evening |
-| 4. Cluster storage and backups | StorageClass `nfs-nas`. Proxmox VM backups on the NAS. | $0 | 1 weekend |
-| 5. GPU for the cluster | k3s-agent-2 sees the Intel GPU; pods can request it | $0 | 1 weekend |
-| 6. Tailscale operator | Cluster services on the tailnet with HTTPS names | $0 | 1 evening |
-| 7. Jellyfin | Movies on the Roku at home and on the phone away from home | $0 | 1 evening |
-| 8. OpenCloud | A private drive with accounts, 20 GiB to start | $0 | 1 weekend |
-| 9. Companion service | A Python service that uses the OpenCloud API | $0 | as wanted |
+| 2. GitOps layout | ArgoCD installs everything from git, from one starting file | $0 | 1 evening |
+| 3. Buy the NAS | DH4300 Plus and 2 × 4 TB disks on the switch | about $790 | 1 order |
+| 4. NAS setup | A mirrored pool with NFS shares for media, k8s, and backups | $0 | 1 evening |
+| 5. Cluster storage and backups | StorageClass `nfs-nas`. Proxmox VM backups on the NAS. | $0 | 1 weekend |
+| 6. GPU for the cluster | k3s-agent-2 sees the Intel GPU; pods can request it | $0 | 1 weekend |
+| 7. Tailscale operator | Cluster services on the tailnet with HTTPS names | $0 | 1 evening |
+| 8. Jellyfin | Movies on the Roku at home and on the phone away from home | $0 | 1 evening |
+| 9. OpenCloud | A private drive with accounts, 20 GiB to start | $0 | 1 weekend |
+| 10. Companion service | A Python service that uses the OpenCloud API | $0 | as wanted |
 | Optional: dev VM | Code with git on a VM, from any laptop | $0 | 1 evening |
 
 ---
@@ -65,7 +69,7 @@ k3s-agent-2) is down. The NAS keeps your files safe either way.
 3. **Browser (Cloudflare dashboard)**: delete the tunnel routes to removed
    apps: `diagram.`, `proxmox.`, `tracker.`. Leave `amanhogan.com` until
    Phase 1 replaces it.
-4. Optional, **Mac**: remove the unused PVC `stream-data` (see "Known loose
+4. Optional, **Mac**: delete the unused PVC `stream-data` (see "Known loose
    ends" in the README).
 
 Done when: the README "Known loose ends" table has no Cloudflare row.
@@ -87,7 +91,120 @@ Done when: the README "Known loose ends" table has no Cloudflare row.
 Done when: `https://amanhogan.com` loads, and a `git push` to the
 portfolio repo changes the live site.
 
-### Phase 2: Buy the NAS
+### Phase 2: GitOps layout
+
+ArgoCD installs everything. One starting file, `bootstrap/root-app.yaml`,
+points ArgoCD at `argocd-apps/`. Each file there is one Application.
+
+| Kind | How | Example |
+|---|---|---|
+| Other people's software with a usable Helm chart | Application with the chart, a pinned version, and `platform/<tool>/values.yaml` | Jenkins, Headlamp |
+| Other people's software where the chart does not fit | Application with Kustomize over the vendor's own YAML, pinned by version in the URL | MetalLB, Intel GPU plugin |
+| Your own plain YAML for a tool | Application on `platform/<tool>/` | registry, Cloudflare tunnel |
+| Your own apps | Application on `apps/<app>/overlays/prod`, which builds on `apps/<app>/base` | stream-kubenex |
+
+The repo files are done (2026-12-08). These steps switch the cluster over.
+
+**Already checked on 2026-12-08:**
+- `kubectl diff` shows no difference for the registry, the tunnel, the MetalLB
+  pool and the Headlamp account.
+- Helm renders of Jenkins and Headlamp match the live installs.
+- The only expected changes:
+  - The stream app gets a new ConfigMap name (`stream-nginx-<hash>`), so its
+    pod restarts once. Its strategy is Recreate, so the Roku has about a
+    minute without the app.
+  - The Jenkins chart no longer makes the password Secret
+    (`existingSecret: jenkins`). The live Secret stays, with the same
+    password.
+  - Headlamp's port moves from a hand patch into `values.yaml`.
+  - The stream app's objects get standard labels (`app.kubernetes.io/name`,
+    `app.kubernetes.io/part-of`, `environment: prod`). Selectors do not change.
+  - `stream-data` (the old video volume) leaves git. It has `Prune=false`, so
+    ArgoCD leaves it on the cluster. Delete it yourself later (Phase 0, step 4).
+
+**Order matters in step 1.** The live `stream-kubenex` Application still
+reads `manifests/stream-kubenex`, which no longer exists. Between the push and
+step 2, ArgoCD shows an error for it. It deletes nothing, because it cannot
+read the path.
+
+1. **Mac**: commit and push this repo (`kubernetes-homelab`) first. Then
+   push `stream-kubenex` (new Jenkinsfile). Push the `kubenex` Jenkinsfile any
+   time; that app is archived.
+2. **Mac**: apply the starting file, then check the list:
+
+   ```bash
+   kubectl apply -f bootstrap/root-app.yaml
+   kubectl get applications -n argocd
+   ```
+
+   `root` and `stream-kubenex` turn Synced and Healthy by themselves. The
+   others show OutOfSync, because their automated sync is off.
+3. **Browser (ArgoCD UI, `https://100.112.249.53:30789`)**: for each
+   Application in this order: `metallb`, `registry`, `jenkins`, `headlamp`,
+   `cloudflared`:
+   1. Open it and click **Diff**. Expect only small ArgoCD or Helm label
+      changes. Stop and ask if a Deployment, StatefulSet, or Service changes
+      in another way.
+   2. Click **Sync** (leave Prune off), then wait for Synced and Healthy.
+   3. Check it still works before the next one:
+
+      | App | Check (on the Mac) |
+      |---|---|
+      | metallb | `kubectl get svc -A \| grep LoadBalancer`: same IPs as before (`.245`, `.246`, `.247`) |
+      | registry | `curl -s http://192.168.4.245:5001/v2/_catalog` lists `stream-kubenex` |
+      | jenkins | the Jenkins UI login works with the old password |
+      | headlamp | `http://100.112.249.53:32526` loads |
+      | cloudflared | `kubectl get pods -n cloudflare`: Running |
+
+4. **Mac**: remove Helm's own records of Jenkins and Headlamp, so `helm`
+   can no longer change them. **Do not run `helm uninstall`**: it deletes
+   the running apps. These commands delete only Helm's record Secrets:
+
+   ```bash
+   kubectl delete secret -n cicd -l owner=helm,name=jenkins
+   kubectl delete secret -n kube-system -l owner=helm,name=headlamp
+   helm list -A          # only traefik and traefik-crd (k3s owns those)
+   ```
+
+5. **Mac**: mark the Jenkins password Secret as hand-made, so
+   `scripts/archive.sh` saves it (the script skips Secrets that Helm made):
+
+   ```bash
+   kubectl annotate secret jenkins -n cicd meta.helm.sh/release-name- meta.helm.sh/release-namespace-
+   kubectl label secret jenkins -n cicd app.kubernetes.io/managed-by-
+   scripts/archive.sh    # the "secrets:" line now lists cicd/jenkins
+   ```
+
+6. **Mac**: turn on automated sync. In each of `metallb.yaml`,
+   `registry.yaml`, `jenkins.yaml`, `headlamp.yaml` and `cloudflared.yaml` in
+   `argocd-apps/`, replace the "Automated sync is off" comment with:
+
+   ```yaml
+       automated:
+         prune: true
+         selfHeal: true
+   ```
+
+   Commit and push.
+7. **Jenkins**: run the `stream-kubenex` job once. It must commit
+   "Deploy stream-kubenex:<tag>" to this repo, with the change in
+   `apps/stream-kubenex/overlays/prod/kustomization.yaml`. ArgoCD then
+   deploys the new tag.
+8. Optional, **Mac**: delete the empty `monitoring` namespace. Nothing
+   uses it.
+
+   ```bash
+   kubectl delete namespace monitoring
+   ```
+
+Done when: `kubectl get applications -n argocd` shows 7 Applications, all
+Synced and Healthy with automated sync; `helm list -A` shows only Traefik;
+and a Jenkins build changes the stream app without any hand step.
+
+**Every phase after this one** adds a file to `argocd-apps/` and pushes. No
+`helm install` and no `kubectl apply`, except for Secrets.
+
+### Phase 3: Buy the NAS
 
 | Item | Model | About |
 |---|---|---|
@@ -105,7 +222,7 @@ Facts checked 2026-12-06: the DH4300 Plus has a Rockchip RK3588C (ARM),
 8 GB RAM (soldered), one 2.5 GbE port, and runs Docker. UGOS Pro shares
 over SMB and NFS. It has no iSCSI and no VMs; this plan needs neither.
 
-### Phase 3: NAS setup
+### Phase 4: NAS setup
 
 1. Set up the NAS with the UGREEN app or browser. Update UGOS Pro first.
 2. Give it a static LAN IP outside the hosts (`.210–.222`) and MetalLB
@@ -133,11 +250,14 @@ Upgrade path, for later: add two more disks in the empty bays, or replace
 the 4 TB disks one at a time with bigger ones. Check UGOS's own steps
 before you do either.
 
-### Phase 4: Cluster storage and backups
+### Phase 5: Cluster storage and backups
 
-1. **Mac**: install `csi-driver-nfs` with Helm. Keep the values in
-   `platform/csi-driver-nfs/`. Create StorageClass `nfs-nas` (the `k8s`
-   share) with `reclaimPolicy: Retain`.
+1. **Mac**: add `argocd-apps/csi-driver-nfs.yaml`: the official Helm chart
+   (`https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts`,
+   pinned version, for example `v4.10.0`) with
+   `platform/csi-driver-nfs/values.yaml`. Put StorageClass `nfs-nas` (the
+   `k8s` share, `reclaimPolicy: Retain`) in the same folder as a second
+   source, like `headlamp-admin.yaml` in `argocd-apps/headlamp.yaml`. Push.
 2. **Mac**: test it with a small PVC and a pod that writes a file. Delete
    the pod and make it again; the file must still be there.
 3. **Rule: databases do not go on NFS.** SQLite and Postgres can corrupt on
@@ -154,7 +274,7 @@ before you do either.
 Done when: a test PVC on `nfs-nas` binds, and one VM is restored from a
 vzdump file as a new VM.
 
-### Phase 5: GPU for the cluster
+### Phase 6: GPU for the cluster
 
 Jellyfin converts video on the Intel GPU (Quick Sync, UHD 630) of **pve3**,
 the i5-8500T host of **k3s-agent-2**. It handles H.264 and HEVC; it cannot
@@ -170,30 +290,49 @@ encode AV1.
      device `00:02.0` to k3s-agent-2.
 3. **k3s-agent-2 (root)**: check that `/dev/dri/renderD128` exists, and that
    `vainfo` lists H.264 and HEVC profiles.
-4. **Mac**: install the Intel GPU device plugin (Helm, in
-   `platform/intel-gpu/`). Pods ask for the GPU with
-   `resources.limits: gpu.intel.com/i915: 1`.
+4. **Mac**: add the Intel GPU device plugin the same way as MetalLB:
+   `platform/intel-gpu/kustomization.yaml` points at Intel's own YAML
+   (`https://github.com/intel/intel-device-plugins-for-kubernetes/deployments/gpu_plugin?ref=<tag>`,
+   for example `v0.37.3`), and `argocd-apps/intel-gpu.yaml` deploys it. Not
+   the Helm chart: Intel's chart needs their operator and cert-manager as
+   well. Pods ask for the GPU with `resources.limits: gpu.intel.com/i915: 1`.
 
 Done when: a test pod that requests the GPU starts on k3s-agent-2 and sees
 `/dev/dri`.
 
-### Phase 6: Tailscale operator
+### Phase 7: Tailscale operator
 
 1. **Browser (Tailscale admin)**: turn on MagicDNS and HTTPS certificates.
    Create an OAuth client for the operator.
-2. **Mac**: install the Tailscale Kubernetes operator with Helm in
-   namespace `tailscale`. Create the OAuth secret with `kubectl create secret`,
-   or pass it to Helm on the command line. It never goes in git.
+2. **Mac**: create the OAuth Secret by hand. It never goes in git:
+
+   ```bash
+   kubectl create namespace tailscale
+   kubectl create secret generic operator-oauth -n tailscale \
+     --from-literal=client_id=<id> --from-literal=client_secret=<secret>
+   ```
+
+   Then add `argocd-apps/tailscale-operator.yaml`: the official chart
+   (`https://pkgs.tailscale.com/helmcharts`, chart `tailscale-operator`,
+   pinned version, for example `1.106.4`) with
+   `platform/tailscale-operator/values.yaml`. Leave `oauth.clientId` and
+   `oauth.clientSecret` empty: the chart then reads the `operator-oauth`
+   Secret. Push.
 3. **Mac**: expose a test service with an Ingress of class `tailscale`.
+   Try it with `kubectl apply`, then delete it; the real ones come in
+   Phases 8 and 9, in git.
 
 Done when: a phone on cellular opens `https://<test-name>.<tailnet>.ts.net`.
 
-### Phase 7: Jellyfin
+### Phase 8: Jellyfin
 
-1. Namespace `jellyfin`. One pod, pinned to k3s-agent-2, with the GPU from
-   Phase 5.
+1. Your own YAML, like the stream app: `apps/jellyfin/base/` (namespace
+   `jellyfin`, one Deployment, Service, PVCs) and
+   `apps/jellyfin/overlays/prod/` (the image tag). Use the official
+   `jellyfin/jellyfin` image with a pinned tag. One pod, pinned to
+   k3s-agent-2, with the GPU from Phase 6.
 2. Volumes: the NAS `media` share over NFS, **read-only**. Config and
-   database on `local-path` (Phase 4, rule 3).
+   database on `local-path` (Phase 5, rule 3).
 3. **Home LAN**: a LoadBalancer IP from MetalLB, for the Roku Jellyfin
    channel.
 4. **Away from home**: a Tailscale Ingress, for example
@@ -202,35 +341,42 @@ Done when: a phone on cellular opens `https://<test-name>.<tailnet>.ts.net`.
    per person.
 6. Optional: point stream-kubenex downloads at the `media` share, so they
    show up in Jellyfin. The 1 TB USB SSD then becomes free.
-7. Add `argocd-apps/jellyfin.yaml`, so ArgoCD deploys it from git.
+7. Add `argocd-apps/jellyfin.yaml` (path `apps/jellyfin/overlays/prod`,
+   automated sync) and push. ArgoCD deploys it.
 
 Done when: a 1080p movie plays on the Roku at home and on the phone away
 from home, and the Jellyfin dashboard shows hardware transcoding. Run
 `tailscale ping <node>` from away: "via DERP" means a relay, an `IP:port`
 means a direct path.
 
-### Phase 8: OpenCloud
+### Phase 9: OpenCloud
 
 1. Check every image for AVX first. The nodes have none.
 2. Namespace `opencloud`. Deploy Keycloak, with its Postgres on
-   `local-path`. Make a realm, a client for OpenCloud, and one user per
-   person.
-3. Deploy OpenCloud with its Helm chart. Login is OIDC through Keycloak.
-   File data on `nfs-nas`.
+   `local-path`, through `argocd-apps/keycloak.yaml`. Pick the install type
+   when you start this phase: a Helm chart if a maintained one fits, or your
+   own YAML in `apps/keycloak/`. Make a realm, a client for OpenCloud, and one
+   user per person.
+3. Deploy OpenCloud with its Helm chart through `argocd-apps/opencloud.yaml`
+   and `platform/opencloud/values.yaml`. Login is OIDC through Keycloak.
+   File data on `nfs-nas`. Admin passwords and the OIDC client secret are
+   made by hand with `kubectl create secret`.
 4. Limit it to **20 GiB** to start. NFS does not enforce the PVC size. Set a
    default quota per user in OpenCloud. If UGOS can set a quota on the
    `k8s` shared folder, set that too.
 5. Expose OpenCloud and Keycloak on the tailnet with the operator. Browsers
    must reach Keycloak for the login redirect.
-6. Add `argocd-apps/opencloud.yaml`.
+6. Check that both Applications are Synced and Healthy.
 
 Done when: two accounts each see only their own files, the Mac desktop app
 syncs a folder, and a phone uploads a photo over Tailscale.
 
-### Phase 9: Companion service (Python)
+### Phase 10: Companion service (Python)
 
 Repurpose the `kube-cloud` repo. FastAPI, built by Jenkins, deployed by
-ArgoCD, the same pattern as stream-kubenex. It calls the OpenCloud API with
+ArgoCD, the same pattern as stream-kubenex: `apps/companion/base/`,
+`apps/companion/overlays/prod/`, and `argocd-apps/companion.yaml`. Jenkins
+sets the tag with `kustomize edit set image`. It calls the OpenCloud API with
 a Keycloak service account. Pick the features when you start. Ideas:
 
 - "Send to drive": save a stream-kubenex download into a user's drive.
@@ -241,7 +387,7 @@ a Keycloak service account. Pick the features when you start. Ideas:
 
 - A small Ubuntu VM on pve2 (2 vCPU, 4 GB RAM). Each host has about 8 GB
   of RAM not given to a VM yet.
-- After Phase 4, put its disk on the NAS (Proxmox NFS storage), not on the
+- After Phase 5, put its disk on the NAS (Proxmox NFS storage), not on the
   over-committed thin pool.
 - Make a GitHub SSH key on the VM, or use SSH agent forwarding so the key
   stays on the laptop.

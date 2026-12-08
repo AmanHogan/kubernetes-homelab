@@ -8,6 +8,9 @@ kind: PersistentVolumeClaim
 metadata:
   name: registry-data
   namespace: cicd
+  annotations:
+    # ArgoCD never deletes this PVC (it holds every image). Same as the stream app.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce

@@ -1,0 +1,36 @@
+# MetalLB (load balancer IPs on the LAN). The vendor's YAML through Kustomize:
+# see platform/metallb/kustomization.yaml for why it is not the Helm chart.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: metallb
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
+    targetRevision: master
+    path: platform/metallb
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: metallb-system
+  # The MetalLB controller writes its own certificate into these fields while it
+  # runs. Without this, ArgoCD would put the empty value back and break the webhook.
+  ignoreDifferences:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+      jqPathExpressions:
+        - .spec.conversion.webhook.clientConfig.caBundle
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[]?.clientConfig.caBundle
+  syncPolicy:
+  # Automated sync is off on purpose for the first sync. This tool was installed
+  # by hand. Check the diff in the ArgoCD UI, sync once by hand, then turn on
+  # automated sync (see docs/roadmap.md, Phase 2).
+    syncOptions:
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 5
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}

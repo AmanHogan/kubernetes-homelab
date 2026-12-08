@@ -1,0 +1,31 @@
+# Headlamp (cluster web UI). The official Helm chart, a pinned version, our
+# settings file, and one extra file: the headlamp-admin login account.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: headlamp
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://kubernetes-sigs.github.io/headlamp/
+      chart: headlamp
+      targetRevision: 0.42.0
+      helm:
+        releaseName: headlamp
+        valueFiles:
+          - $values/platform/headlamp/values.yaml
+    # This repo: the settings file ($values) and the extra YAML.
+    - repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
+      targetRevision: master
+      ref: values
+      path: platform/headlamp
+      directory:
+        include: headlamp-admin.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+  # Automated sync is off on purpose for the first sync. This tool was installed
+  # by hand. Check the diff in the ArgoCD UI, sync once by hand, then turn on
+  # automated sync (see docs/roadmap.md, Phase 2).

@@ -1,0 +1,12 @@
+# MetalLB: gives LoadBalancer Services a LAN IP from 192.168.4.240-250.
+# ArgoCD deploys this folder (argocd-apps/metallb.yaml).
+#
+# The vendor's own YAML, pinned to the running version. MetalLB also has a Helm
+# chart, but the chart names its parts metallb-controller and metallb-speaker,
+# while this install uses controller and speaker. Switching would start a
+# second MetalLB next to the first. To upgrade, change the version in the URL.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - https://raw.githubusercontent.com/metallb/metallb/v0.14.8/config/manifests/metallb-native.yaml
+  - metallb-config.yaml

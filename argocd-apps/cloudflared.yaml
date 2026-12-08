@@ -1,0 +1,19 @@
+# The Cloudflare tunnel connector. Plain YAML. The token Secret is made by hand.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudflared
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
+    targetRevision: master
+    path: platform/cloudflare
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cloudflare
+  syncPolicy:
+  # Automated sync is off on purpose for the first sync. This tool was installed
+  # by hand. Check the diff in the ArgoCD UI, sync once by hand, then turn on
+  # automated sync (see docs/roadmap.md, Phase 2).

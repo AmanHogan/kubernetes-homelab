@@ -1,0 +1,21 @@
+# The in-cluster Docker registry (192.168.4.245:5001). Plain YAML.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: registry
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
+    targetRevision: master
+    path: platform/registry
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cicd
+  syncPolicy:
+  # Automated sync is off on purpose for the first sync. This tool was installed
+  # by hand. Check the diff in the ArgoCD UI, sync once by hand, then turn on
+  # automated sync (see docs/roadmap.md, Phase 2).
+    syncOptions:
+      - CreateNamespace=true

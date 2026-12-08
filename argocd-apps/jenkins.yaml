@@ -1,0 +1,30 @@
+# Jenkins. The official Helm chart, a pinned version, and our settings file.
+# ArgoCD renders the chart itself; there is no "helm install".
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: jenkins
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://charts.jenkins.io
+      chart: jenkins
+      targetRevision: 5.9.25
+      helm:
+        releaseName: jenkins
+        valueFiles:
+          - $values/platform/jenkins/values.yaml
+    # This repo, only to read the settings file above ($values).
+    - repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
+      targetRevision: master
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cicd
+  syncPolicy:
+  # Automated sync is off on purpose for the first sync. This tool was installed
+  # by hand. Check the diff in the ArgoCD UI, sync once by hand, then turn on
+  # automated sync (see docs/roadmap.md, Phase 2).
+    syncOptions:
+      - CreateNamespace=true

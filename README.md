@@ -51,13 +51,13 @@ opens them for editing.
 | Namespace | What runs | Address |
 |---|---|---|
 | `stream` | stream-kubenex: nginx + FastAPI/yt-dlp app, one pod pinned to k3s-agent-2 | `http://192.168.4.247` (LAN only) |
-| `cicd` | Jenkins (Helm 5.9.25) | `http://100.112.249.53:30300` · LB `192.168.4.246` |
+| `cicd` | Jenkins (Helm chart 5.9.25, installed by ArgoCD) | `http://100.112.249.53:30300` · LB `192.168.4.246` |
 | `cicd` | Docker registry (plain HTTP) | `192.168.4.245:5001` |
-| `argocd` | ArgoCD v3.4.3, one Application: `stream-kubenex` | `https://100.112.249.53:30789` |
+| `argocd` | ArgoCD v3.4.3. Installs everything in `argocd-apps/` from one starting file, `bootstrap/root-app.yaml` | `https://100.112.249.53:30789` |
 | `cloudflare` | cloudflared tunnel | outbound only |
-| `kube-system` | Headlamp, Traefik (idle), CoreDNS, local-path, metrics-server | Headlamp `http://100.112.249.53:32526` |
+| `kube-system` | Headlamp (Helm chart, installed by ArgoCD), Traefik (idle), CoreDNS, local-path, metrics-server | Headlamp `http://100.112.249.53:32526` |
 | `metallb-system` | MetalLB controller and speakers | pool `.240–.250` |
-| `monitoring` | nothing (made by `platform/namespaces.yaml`) | — |
+| `monitoring` | nothing; delete it (roadmap Phase 2, step 8) | — |
 
 Proxmox web UIs: `https://192.168.4.210:8006`, `.211:8006`, `.212:8006`.
 Credentials are in `HOMELAB-ACCESS.md` (gitignored). Each row there has the
@@ -66,7 +66,8 @@ Credentials are in `HOMELAB-ACCESS.md` (gitignored). Each row there has the
 ### stream-kubenex
 
 The app source is in the separate `stream-kubenex` repo. This repo holds only
-its deploy files: [`manifests/stream-kubenex/`](manifests/stream-kubenex/) and
+its deploy files: [`apps/stream-kubenex/`](apps/stream-kubenex/) (`base/` plus
+`overlays/prod/`, which holds the image tag) and
 [`argocd-apps/stream-kubenex.yaml`](argocd-apps/stream-kubenex.yaml).
 
 - Videos are H.264 MP4 (max 1080p), so the Roku plays them with no transcoding.
@@ -77,6 +78,8 @@ its deploy files: [`manifests/stream-kubenex/`](manifests/stream-kubenex/) and
 - A NetworkPolicy lets the pod reach DNS and the internet only. It cannot
   reach the LAN, other pods, or Tailscale.
 - The API token is the `stream-api` Secret, made with `kubectl create secret`.
+- nginx settings are a normal file (`base/nginx/default.conf`). Kustomize
+  turns it into a ConfigMap with a hash in its name, so a change restarts the pod.
 
 ### Known loose ends
 
@@ -84,7 +87,7 @@ its deploy files: [`manifests/stream-kubenex/`](manifests/stream-kubenex/) and
 |---|---|---|
 | Cloudflare tunnel routes still point at removed apps (`amanhogan.com`, `diagram.`, `proxmox.`, `tracker.`) | Those hostnames return errors | Delete or change the routes in the Cloudflare dashboard |
 | Traefik has no Ingress | Holds `192.168.4.240` and does nothing | Leave it, or disable it in k3s |
-| PVC `stream-data` (50 Gi) is not mounted | Uses disk on k3s-agent-2 | Remove it from `kustomization.yaml`, then `kubectl delete pvc stream-data -n stream` |
+| PVC `stream-data` (50 Gi), the old video volume, is out of git but still on the cluster | Uses disk on k3s-agent-2 | When you are sure you do not need it: `kubectl delete pvc stream-data -n stream` (deletes its data) |
 | Kubenex `JUPYTER_URL` uses port 8000, but Jupyter listens on 8888 | Python cells fail after a restore | Change the port in the `kubenex` Deployment before you restore |
 
 ---
@@ -98,12 +101,29 @@ its deploy files: [`manifests/stream-kubenex/`](manifests/stream-kubenex/) and
    LAN, so a webhook cannot work.
 3. A build pod builds the image with kaniko (no Docker daemon) and pushes
    `<app>:<build>-<commit>` to the in-cluster registry.
-4. The same pod changes the image tag in `manifests/<app>/deployment.yaml` in
-   **this** repo and pushes to `master`.
+4. The same pod runs `kustomize edit set image` on
+   `apps/<app>/overlays/prod/kustomization.yaml` in **this** repo and
+   pushes to `master`.
 5. ArgoCD sees the commit and applies the manifests. The kubelet pulls the
    image over plain HTTP (`platform/k3s/registries.yaml` on every node).
 
 Secrets never go through this flow. Only `.example` files are in git.
+
+### How everything else is deployed
+
+ArgoCD installs the whole cluster from git, not only the apps. You apply one
+starting file by hand, `bootstrap/root-app.yaml`. It points ArgoCD at
+`argocd-apps/`, where each file is one Application:
+
+| Kind | Source | Examples |
+|---|---|---|
+| Other people's software | Official Helm chart, pinned version, settings in `platform/<tool>/values.yaml` | Jenkins, Headlamp |
+| Other people's software where the chart does not fit | Kustomize over the vendor's own YAML, pinned by version | MetalLB |
+| Plain YAML for a tool | `platform/<tool>/` | registry, Cloudflare tunnel |
+| Your own apps | Kustomize: `apps/<app>/base/` + `apps/<app>/overlays/prod/` | stream-kubenex |
+
+To add something, add a file to `argocd-apps/` and push. Nobody runs
+`helm install`. The switch from hand installs is roadmap Phase 2.
 
 ---
 
@@ -116,7 +136,7 @@ Cloudflare Pages, then a NAS that only stores files (UGREEN DH4300 Plus,
 2 × 4 TB mirror) with NFS shares for the cluster and VM backups. The cluster
 runs the apps: Jellyfin (on the Intel GPU of k3s-agent-2) and a private drive
 (OpenCloud with Keycloak, plus a Python companion service). Remote access
-uses Tailscale only. Nothing in it is built yet.
+uses Tailscale only. Phase 2 (ArgoCD installs everything) is in progress.
 
 ---
 
@@ -132,14 +152,14 @@ browser, and jobs. The platform was finished, then saved and torn down on
 
 | Part | Role | Source in this repo |
 |---|---|---|
-| Kubenex (Next.js) | Web UI | [`manifests/kubenex/`](manifests/kubenex/), [`argocd-apps/kubenex.yaml`](argocd-apps/kubenex.yaml) |
+| Kubenex (Next.js) | Web UI | [`archive/manifests/kubenex/`](archive/manifests/kubenex/), [`archive/argocd-apps/kubenex.yaml`](archive/argocd-apps/kubenex.yaml) |
 | SQL Gateway (FastAPI) | Turns HTTP into Thrift calls. Keeps query history and scheduled jobs | code in the `kubenex` repo (`deploy/sql-gateway`) |
-| Spark Thrift Server | SQL endpoint (HiveServer2), Hive metastore client | [`platform/spark-thrift/`](platform/spark-thrift/) |
-| Spark 3.5 master + worker | Runs the queries (worker: 2 cores) | [`platform/spark/`](platform/spark/) |
-| PostgreSQL 16 | Hive metastore, query history, Airflow metadata | [`platform/postgres/`](platform/postgres/) |
-| MinIO | S3 storage: `raw-data`, `processed-data` (the warehouse) | [`platform/minio/`](platform/minio/) (Helm values) |
-| Airflow 2.10 | Runs scheduled notebooks through a factory DAG | [`platform/airflow/`](platform/airflow/) |
-| Jupyter | PySpark kernel for Python cells | [`platform/jupyterhub/`](platform/jupyterhub/) |
+| Spark Thrift Server | SQL endpoint (HiveServer2), Hive metastore client | [`archive/platform/spark-thrift/`](archive/platform/spark-thrift/) |
+| Spark 3.5 master + worker | Runs the queries (worker: 2 cores) | [`archive/platform/spark/`](archive/platform/spark/) |
+| PostgreSQL 16 | Hive metastore, query history, Airflow metadata | [`archive/platform/postgres/`](archive/platform/postgres/) |
+| MinIO | S3 storage: `raw-data`, `processed-data` (the warehouse) | [`archive/platform/minio/`](archive/platform/minio/) (Helm values) |
+| Airflow 2.10 | Runs scheduled notebooks through a factory DAG | [`archive/platform/airflow/`](archive/platform/airflow/) |
+| Jupyter | PySpark kernel for Python cells | [`archive/platform/jupyterhub/`](archive/platform/jupyterhub/) |
 
 ### How a request moved
 
@@ -185,26 +205,31 @@ empty), and the portfolio site. The original plan is in
 
 ```
 kubernetes-homelab/
-├── argocd-apps/
-│   ├── stream-kubenex.yaml        # running
-│   └── kubenex.yaml               # data platform UI (stopped)
-├── manifests/                     # ArgoCD syncs these
-│   ├── stream-kubenex/            # running
-│   └── kubenex/                   # stopped; Jenkins in the kubenex repo writes here
-├── platform/
-│   ├── k3s/                       # node config: registries.yaml, server config
-│   ├── metallb/ registry/ jenkins/ headlamp/ cloudflare/ namespaces.yaml   # infrastructure (running)
-│   └── postgres/ spark/ spark-thrift/ airflow/ jupyterhub/ minio/          # data platform (stopped)
+├── bootstrap/
+│   └── root-app.yaml              # the starting file: apply once, ArgoCD does the rest
+├── argocd-apps/                   # one ArgoCD Application per tool or app
+│   ├── metallb.yaml registry.yaml cloudflared.yaml
+│   ├── jenkins.yaml headlamp.yaml # Helm charts, pinned versions
+│   └── stream-kubenex.yaml
+├── platform/                      # settings for each tool
+│   ├── metallb/                   # kustomization.yaml (vendor YAML) + IP pool
+│   ├── jenkins/ headlamp/         # values.yaml for the Helm charts
+│   ├── registry/ cloudflare/      # plain YAML
+│   └── k3s/                       # node config files, copied to the VMs by hand
+├── apps/                          # your own apps, built with Kustomize
+│   └── stream-kubenex/
+│       ├── base/                  # the YAML, nginx/default.conf
+│       └── overlays/prod/      # image tag (Jenkins sets it)
 ├── scripts/
 │   ├── archive.sh                 # save secrets, Helm values, node config (outside git)
 │   ├── apps-save.sh apps-down.sh apps-up.sh apps.conf   # save, remove, restore the project apps
 ├── docs/
 │   ├── diagrams/                  # draw.io diagrams (.drawio.svg)
-│   ├── roadmap.md                 # next: portfolio, NAS, Jellyfin, OpenCloud
+│   ├── roadmap.md                 # next: GitOps layout, portfolio, NAS, Jellyfin, OpenCloud
 │   ├── rebuild.md                 # rebuild the cluster from zero
 │   ├── setup-log.md               # the original step-by-step setup log
 │   └── hp-node-3-thermal-fix.md   # pve3 freeze: cause and fix
-└── archive/                       # no longer used: old apps, old plan (see archive/README.md)
+└── archive/                       # no longer used: old apps, Kubenex, the data platform (see archive/README.md)
 ```
 
 ## Operate
@@ -217,7 +242,7 @@ All commands run **on the Mac**, from the repo root, with `kubectl` pointed at
 | Rebuild the cluster from zero | [`docs/rebuild.md`](docs/rebuild.md) |
 | Save secrets, Helm values, node config | `scripts/archive.sh` (writes to `~/homelab-archive/<date>/`) |
 | Save / remove / restore the project apps | `scripts/apps-save.sh`, `scripts/apps-down.sh`, `scripts/apps-up.sh` |
-| Find drift between git and the cluster | `kubectl diff -k manifests/stream-kubenex` |
+| Find drift between git and the cluster | The ArgoCD UI (OutOfSync), or `kubectl diff -k apps/stream-kubenex/overlays/prod` |
 
 Lessons from outages are in [`docs/rebuild.md`](docs/rebuild.md): turn on
 Start at boot for every VM, keep cloud-init network config off, set k3s

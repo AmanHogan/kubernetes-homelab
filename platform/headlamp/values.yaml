@@ -1,0 +1,11 @@
+# Headlamp Helm values. ArgoCD installs the chart with this file
+# (argocd-apps/headlamp.yaml: chart headlamp/headlamp 0.42.0, namespace kube-system).
+#
+# Reach it at http://<any node IP>:32526. Before, this port was set with a
+# `kubectl patch` after `helm install`; now it lives here.
+service:
+  type: NodePort
+  nodePort: 32526
+  # The chart leaves this empty for NodePort; Kubernetes fills in Cluster.
+  # Set it here so ArgoCD does not show a difference.
+  externalTrafficPolicy: Cluster

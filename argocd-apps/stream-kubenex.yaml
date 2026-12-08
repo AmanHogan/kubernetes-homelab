@@ -1,3 +1,4 @@
+# The stream app (Roku video server). Your own YAML, built with Kustomize.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -8,13 +9,13 @@ spec:
   source:
     repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
     targetRevision: master
-    path: manifests/stream-kubenex
+    path: apps/stream-kubenex/overlays/prod
   destination:
     server: https://kubernetes.default.svc
     namespace: stream
   syncPolicy:
     automated:
-      # Prune is safe here: the namespace and PVC carry Prune=false,Delete=false,
+      # Prune is safe here: the namespace and PVCs carry Prune=false,Delete=false,
       # and the stream-api Secret is not in git, so ArgoCD never tracks it.
       prune: true
       selfHeal: true

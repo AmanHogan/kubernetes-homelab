@@ -1,0 +1,25 @@
+# The starting file. Apply it by hand once, after ArgoCD is installed:
+#   kubectl apply -f bootstrap/root-app.yaml
+# It tells ArgoCD to deploy every Application in argocd-apps/. To add a tool or
+# an app, add a file to argocd-apps/ and push. Nothing else is applied by hand.
+#
+# Removing a file from argocd-apps/ deletes that Application, but not what it
+# deployed: the Applications have no deletion finalizer, so their resources stay.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
+    targetRevision: master
+    path: argocd-apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

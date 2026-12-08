@@ -12,15 +12,19 @@ Archived on 2026-12-04. The folders keep their old layout under `archive/`.
 | `argocd-apps/`, `manifests/commitments/`, `platform/mongodb/` | commitments: web version of the commitments app (Next.js + MongoDB) | 2026-10-25 |
 | `argocd-apps/`, `manifests/tracker/`, `platform/tracker-mongodb/` | tracker (Next.js + MongoDB), `tracker.amanhogan.com` | 2026-10-25 |
 | `argocd-apps/`, `manifests/proxmox-visualizer/` | proxmox-visualizer: Proxmox dashboard, `proxmox.amanhogan.com` | 2026-10-25 |
+| `argocd-apps/kubenex.yaml`, `manifests/kubenex/` | Kubenex: the Databricks-style UI of the data platform | 2026-10-25 |
+| `platform/postgres/`, `spark/`, `spark-thrift/`, `airflow/`, `jupyterhub/`, `minio/` | The data platform (moved here 2026-12-08) | 2026-10-25 |
+| `platform/namespaces.yaml` | Old namespace list. ArgoCD now makes namespaces (`CreateNamespace=true`) | 2026-12-08 |
 | `docs/PLAN.md` | The original build plan, by phase | — |
 | `docs/learning-path.md` | The data platform learning roadmap | — |
 | `docs/databricks-ui-architecture.md` | The first design for the Kubenex UI | — |
 | `docs/images/` | Screenshots of proxmox-visualizer and c4-diagram | — |
 
-The data platform (Postgres, Spark, Thrift Server, Airflow, Jupyter, MinIO)
-and Kubenex are **not** here. Their files stay in `platform/` and
-`manifests/kubenex/`, because `scripts/apps-up.sh` and the kubenex Jenkins job
-use those paths.
+The data platform and Kubenex moved here on 2026-12-08. `scripts/apps-up.sh`
+restores them from the save in `~/homelab-archive`, not from these files, and
+rewrites the Kubenex ArgoCD path to `archive/manifests/kubenex`. The kubenex
+Jenkinsfile writes to `archive/manifests/kubenex/deployment.yaml`. To build
+the data platform from these files instead, see `docs/rebuild.md`, step 4.
 
 ## Bring an app back
 

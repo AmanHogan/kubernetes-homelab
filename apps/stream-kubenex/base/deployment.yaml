@@ -19,14 +19,15 @@ spec:
         kubernetes.io/hostname: k3s-agent-2
       containers:
         - name: app
-          image: 192.168.4.245:5001/stream-kubenex:12-0b4cd5c
+          # The tag is set in overlays/prod (Jenkins changes it there).
+          image: 192.168.4.245:5001/stream-kubenex
           ports: [{containerPort: 8000}]
           env:
             - {name: PUBLIC_BASE_URL, value: "http://192.168.4.247"}
             - {name: MIN_FREE_GB, value: "15"}
             # Impersonate a browser's TLS fingerprint. Empty "" turns it off.
             - {name: IMPERSONATE, value: "chrome"}
-            # Token for the web form and the browser extension. See secret.example.yaml.
+            # Token for the web form and the browser extension. See secret.yaml.example.
             - name: API_TOKEN
               valueFrom:
                 secretKeyRef: {name: stream-api, key: token}
