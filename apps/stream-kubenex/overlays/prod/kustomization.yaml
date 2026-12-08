@@ -9,9 +9,8 @@ kind: Kustomization
 resources:
 - ../../base
 labels:
-- includeSelectors: false
-  pairs:
+- pairs:
     environment: prod
 images:
 - name: 192.168.4.245:5001/stream-kubenex
-  newTag: 12-0b4cd5c
+  newTag: 13-9d96ad5
