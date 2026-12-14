@@ -3,8 +3,9 @@
 # Only devices on your tailnet can open them. To add a service, copy a block.
 #
 # - ingressClassName: tailscale  the Tailscale operator handles it, not Traefik.
-# - http-redirect                http://<host> goes to the HTTPS address, so you
-#                                can type only "jenkins/" in the browser.
+# - http-redirect                sends http:// to https://. Use the full name: the
+#                                short one ("jenkins/") gives a certificate error,
+#                                because the certificate has only the full name.
 # - Never add tailscale.com/funnel here: it makes the service public.
 #
 # The old addresses (NodePorts and 192.168.4.x) keep working.

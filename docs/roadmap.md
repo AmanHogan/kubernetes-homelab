@@ -44,7 +44,7 @@ k3s-agent-2) is down. The NAS keeps your files safe either way.
 | 4. NAS setup | A mirrored pool with NFS shares for media, k8s, and backups | $0 | 1 evening |
 | 5. Cluster storage and backups | StorageClass `nfs-nas`. Proxmox VM backups on the NAS. | $0 | 1 weekend |
 | 6. GPU for the cluster | k3s-agent-2 sees the Intel GPU; pods can request it | $0 | 1 weekend |
-| 7. Tailscale operator | Cluster services on the tailnet with HTTPS names | $0 | 1 evening |
+| 7. Tailscale operator (**done 2026-12-14**) | Cluster services on the tailnet with HTTPS names | $0 | 1 evening |
 | 8. Jellyfin | Movies on the Roku at home and on the phone away from home | $0 | 1 evening |
 | 9. OpenCloud | A private drive with accounts, 20 GiB to start | $0 | 1 weekend |
 | 10. Companion service | A Python service that uses the OpenCloud API | $0 | as wanted |
@@ -302,7 +302,7 @@ encode AV1.
 Done when: a test pod that requests the GPU starts on k3s-agent-2 and sees
 `/dev/dri`.
 
-### Phase 7: Tailscale operator
+### Phase 7: Tailscale operator (done 2026-12-14)
 
 Result: `https://jenkins.<tailnet>.ts.net` and the same for `argocd`,
 `headlamp` and `stream`, with no port numbers, on every device that runs

@@ -50,13 +50,14 @@ opens them for editing.
 
 | Namespace | What runs | Address |
 |---|---|---|
-| `stream` | stream-kubenex: nginx + FastAPI/yt-dlp app, one pod pinned to k3s-agent-2 | `http://192.168.4.247` (LAN only) |
-| `cicd` | Jenkins (Helm chart 5.9.25, installed by ArgoCD) | `http://100.112.249.53:30300` · LB `192.168.4.246` |
+| `stream` | stream-kubenex: nginx + FastAPI/yt-dlp app, one pod pinned to k3s-agent-2 | `http://192.168.4.247` (LAN, for the Roku) · `https://stream.<tailnet>.ts.net` |
+| `cicd` | Jenkins (Helm chart 5.9.25, installed by ArgoCD) | `https://jenkins.<tailnet>.ts.net` · `http://100.112.249.53:30300` · LB `192.168.4.246` |
 | `cicd` | Docker registry (plain HTTP) | `192.168.4.245:5001` |
-| `argocd` | ArgoCD v3.4.3. Installs everything in `argocd-apps/` from one starting file, `bootstrap/root-app.yaml` | `https://100.112.249.53:30789` |
+| `argocd` | ArgoCD v3.4.3. Installs everything in `argocd-apps/` from one starting file, `bootstrap/root-app.yaml` | `https://argocd.<tailnet>.ts.net` · `https://100.112.249.53:30789` |
 | `cloudflare` | cloudflared tunnel | outbound only |
-| `kube-system` | Headlamp (Helm chart, installed by ArgoCD), Traefik (idle), CoreDNS, local-path, metrics-server | Headlamp `http://100.112.249.53:32526` |
+| `kube-system` | Headlamp (Helm chart, installed by ArgoCD), Traefik (idle), CoreDNS, local-path, metrics-server | Headlamp `https://headlamp.<tailnet>.ts.net` · `http://100.112.249.53:32526` |
 | `metallb-system` | MetalLB controller and speakers | pool `.240–.250` |
+| `tailscale` | Tailscale operator (Helm chart, installed by ArgoCD) and one proxy pod per name | gives the `https://<name>.<tailnet>.ts.net` addresses |
 | `monitoring` | nothing; delete it (roadmap Phase 2, step 8) | — |
 
 Proxmox web UIs: `https://192.168.4.210:8006`, `.211:8006`, `.212:8006`.
@@ -137,7 +138,7 @@ Cloudflare Pages, then a NAS that only stores files (UGREEN DH4300 Plus,
 runs the apps: Jellyfin (on the Intel GPU of k3s-agent-2) and a private drive
 (OpenCloud with Keycloak, plus a Python companion service). Remote access
 uses Tailscale only. Phase 2 (ArgoCD installs everything) was done on
-2026-12-08.
+2026-12-08, and Phase 7 (Tailscale operator) on 2026-12-14.
 
 ---
 
