@@ -36,8 +36,8 @@ echo "Archiving to $OUT"
 # Keep only Secrets created by hand (kubectl create secret). Skip anything an
 # installer recreates: Helm-owned (restoring it blocks `helm install`),
 # owner-referenced, service-account tokens, and the argocd/kube-system/metallb
-# internals. In the tailscale namespace, keep only the hand-made login: the
-# operator makes the others again, with new names.
+# internals. In the tailscale and cert-manager namespaces, keep only the
+# hand-made login: the programs there make the others again.
 kubectl get secrets -A -o json | jq '
   {apiVersion: "v1", kind: "List", items: [
     .items[]
@@ -46,6 +46,7 @@ kubectl get secrets -A -o json | jq '
     | select((.metadata.annotations // {}) | has("meta.helm.sh/release-name") | not)
     | select(.metadata.ownerReferences == null)
     | select(.metadata.namespace != "tailscale" or .metadata.name == "operator-oauth")
+    | select(.metadata.namespace != "cert-manager" or .metadata.name == "cloudflare-api-token")
     | {apiVersion: "v1", kind: "Secret", type,
        metadata: {name: .metadata.name, namespace: .metadata.namespace}, data}
   ]}' > "$OUT/secrets.json"

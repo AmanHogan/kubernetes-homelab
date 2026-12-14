@@ -335,7 +335,14 @@ Tailscale. The files are ready: `argocd-apps/tailscale-operator.yaml` and
 
 5. **Mac**: commit and push. ArgoCD installs the operator and the four names.
 
-To add a name later, add a block to `platform/tailscale-operator/ingresses.yaml`.
+**Short names on your own domain.** Tailscale names always show the tailnet name.
+`https://jenkins.amanhogan.com` and the others do not: one Cloudflare record,
+`*.amanhogan.com`, gives the Tailscale address of Traefik, and Traefik sends each
+name to its service. The record must be "DNS only". Only devices on the tailnet
+can reach that address. Cloudflare Access does not apply, because the traffic
+does not go through Cloudflare. Proxmox has names too (`pve1`, `pve2`, `pve3`).
+
+To add a name later, add a block to `platform/traefik/routes.yaml`.
 
 Done when: `tailscale-operator` is Synced and Healthy in ArgoCD, and a phone on
 cellular with Tailscale on opens `https://jenkins.<tailnet>.ts.net`.

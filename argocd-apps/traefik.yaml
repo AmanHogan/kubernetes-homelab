@@ -1,0 +1,23 @@
+# The private names under amanhogan.com. k3s installs Traefik itself; this adds
+# our settings, its Tailscale address, and the list of names.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
+    targetRevision: master
+    path: platform/traefik
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}

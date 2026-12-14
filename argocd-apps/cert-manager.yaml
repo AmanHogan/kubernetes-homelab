@@ -1,0 +1,42 @@
+# cert-manager. It gets the HTTPS certificate for *.amanhogan.com from Let's
+# Encrypt and renews it. The official Helm chart, a pinned version, our settings
+# file, and the certificate request.
+#
+# Before the first sync, make the Secret "cloudflare-api-token" by hand. The
+# command is in platform/cert-manager/certificate.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://charts.jetstack.io
+      chart: cert-manager
+      targetRevision: v1.21.3
+      helm:
+        releaseName: cert-manager
+        valueFiles:
+          - $values/platform/cert-manager/values.yaml
+    # This repo: the settings file ($values) and the certificate request.
+    - repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
+      targetRevision: master
+      ref: values
+      path: platform/cert-manager
+      directory:
+        include: certificate.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    # cert-manager needs a few seconds before it accepts a certificate request.
+    retry:
+      limit: 10
+      backoff: {duration: 10s, factor: 2, maxDuration: 3m}

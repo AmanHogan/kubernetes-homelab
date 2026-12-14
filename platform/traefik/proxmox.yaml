@@ -1,0 +1,90 @@
+# The Proxmox web pages. The hosts are outside the cluster, so each one has a
+# Service of type ExternalName that points to its LAN address.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: proxmox
+---
+# Proxmox uses a certificate it made itself, so Traefik must not check it.
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: self-signed
+  namespace: proxmox
+spec:
+  insecureSkipVerify: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve1
+  namespace: proxmox
+spec:
+  type: ExternalName
+  externalName: 192.168.4.210
+  ports:
+    - {name: https, port: 8006}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: pve1
+  namespace: proxmox
+spec:
+  entryPoints: [websecure]
+  routes:
+    - kind: Rule
+      match: Host(`pve1.amanhogan.com`)
+      services:
+        - {name: pve1, port: 8006, scheme: https, serversTransport: self-signed}
+  tls: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve2
+  namespace: proxmox
+spec:
+  type: ExternalName
+  externalName: 192.168.4.211
+  ports:
+    - {name: https, port: 8006}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: pve2
+  namespace: proxmox
+spec:
+  entryPoints: [websecure]
+  routes:
+    - kind: Rule
+      match: Host(`pve2.amanhogan.com`)
+      services:
+        - {name: pve2, port: 8006, scheme: https, serversTransport: self-signed}
+  tls: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve3
+  namespace: proxmox
+spec:
+  type: ExternalName
+  externalName: 192.168.4.212
+  ports:
+    - {name: https, port: 8006}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: pve3
+  namespace: proxmox
+spec:
+  entryPoints: [websecure]
+  routes:
+    - kind: Rule
+      match: Host(`pve3.amanhogan.com`)
+      services:
+        - {name: pve3, port: 8006, scheme: https, serversTransport: self-signed}
+  tls: {}

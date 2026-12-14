@@ -50,14 +50,16 @@ opens them for editing.
 
 | Namespace | What runs | Address |
 |---|---|---|
-| `stream` | stream-kubenex: nginx + FastAPI/yt-dlp app, one pod pinned to k3s-agent-2 | `http://192.168.4.247` (LAN, for the Roku) · `https://stream.<tailnet>.ts.net` |
-| `cicd` | Jenkins (Helm chart 5.9.25, installed by ArgoCD) | `https://jenkins.<tailnet>.ts.net` · `http://100.112.249.53:30300` · LB `192.168.4.246` |
+| `stream` | stream-kubenex: nginx + FastAPI/yt-dlp app, one pod pinned to k3s-agent-2 | `http://192.168.4.247` (LAN, for the Roku) · `https://stream.amanhogan.com` |
+| `cicd` | Jenkins (Helm chart 5.9.25, installed by ArgoCD) | `https://jenkins.amanhogan.com` · `http://100.112.249.53:30300` · LB `192.168.4.246` |
 | `cicd` | Docker registry (plain HTTP) | `192.168.4.245:5001` |
-| `argocd` | ArgoCD v3.4.3. Installs everything in `argocd-apps/` from one starting file, `bootstrap/root-app.yaml` | `https://argocd.<tailnet>.ts.net` · `https://100.112.249.53:30789` |
+| `argocd` | ArgoCD v3.4.3. Installs everything in `argocd-apps/` from one starting file, `bootstrap/root-app.yaml` | `https://argocd.amanhogan.com` · `https://100.112.249.53:30789` |
 | `cloudflare` | cloudflared tunnel | outbound only |
-| `kube-system` | Headlamp (Helm chart, installed by ArgoCD), Traefik (idle), CoreDNS, local-path, metrics-server | Headlamp `https://headlamp.<tailnet>.ts.net` · `http://100.112.249.53:32526` |
+| `kube-system` | Headlamp (Helm chart, installed by ArgoCD), Traefik (the private `*.amanhogan.com` names, see `platform/traefik/`), CoreDNS, local-path, metrics-server | Headlamp `https://headlamp.amanhogan.com` · `http://100.112.249.53:32526` |
 | `metallb-system` | MetalLB controller and speakers | pool `.240–.250` |
-| `tailscale` | Tailscale operator (Helm chart, installed by ArgoCD) and one proxy pod per name | gives the `https://<name>.<tailnet>.ts.net` addresses |
+| `tailscale` | Tailscale operator (Helm chart, installed by ArgoCD) and one proxy pod per name | gives the `https://<name>.<tailnet>.ts.net` addresses, and Traefik its tailnet address |
+| `cert-manager` | cert-manager (Helm chart, installed by ArgoCD) | the HTTPS certificate for `*.amanhogan.com` |
+| `proxmox` | no pods: names for the 3 Proxmox web pages | `https://pve1.amanhogan.com`, `pve2`, `pve3` |
 | `monitoring` | nothing; delete it (roadmap Phase 2, step 8) | — |
 
 Proxmox web UIs: `https://192.168.4.210:8006`, `.211:8006`, `.212:8006`.
@@ -87,7 +89,6 @@ its deploy files: [`apps/stream-kubenex/`](apps/stream-kubenex/) (`base/` plus
 | Item | Effect | Fix |
 |---|---|---|
 | Cloudflare tunnel routes still point at removed apps (`amanhogan.com`, `diagram.`, `proxmox.`, `tracker.`) | Those hostnames return errors | Delete or change the routes in the Cloudflare dashboard |
-| Traefik has no Ingress | Holds `192.168.4.240` and does nothing | Leave it, or disable it in k3s |
 | PVC `stream-data` (50 Gi), the old video volume, is out of git but still on the cluster | Uses disk on k3s-agent-2 | When you are sure you do not need it: `kubectl delete pvc stream-data -n stream` (deletes its data) |
 | Kubenex `JUPYTER_URL` uses port 8000, but Jupyter listens on 8888 | Python cells fail after a restore | Change the port in the `kubenex` Deployment before you restore |
 
@@ -118,7 +119,7 @@ starting file by hand, `bootstrap/root-app.yaml`. It points ArgoCD at
 
 | Kind | Source | Examples |
 |---|---|---|
-| Other people's software | Official Helm chart, pinned version, settings in `platform/<tool>/values.yaml` | Jenkins, Headlamp, Tailscale operator |
+| Other people's software | Official Helm chart, pinned version, settings in `platform/<tool>/values.yaml` | Jenkins, Headlamp, Tailscale operator, cert-manager |
 | Other people's software where the chart does not fit | Kustomize over the vendor's own YAML, pinned by version | MetalLB |
 | Plain YAML for a tool | `platform/<tool>/` | registry, Cloudflare tunnel |
 | Your own apps | Kustomize: `apps/<app>/base/` + `apps/<app>/overlays/prod/` | stream-kubenex |
@@ -210,13 +211,15 @@ kubernetes-homelab/
 ├── bootstrap/
 │   └── root-app.yaml              # the starting file: apply once, ArgoCD does the rest
 ├── argocd-apps/                   # one ArgoCD Application per tool or app
-│   ├── metallb.yaml registry.yaml cloudflared.yaml
-│   ├── jenkins.yaml headlamp.yaml tailscale-operator.yaml   # Helm charts, pinned versions
+│   ├── metallb.yaml registry.yaml cloudflared.yaml traefik.yaml
+│   ├── jenkins.yaml headlamp.yaml tailscale-operator.yaml cert-manager.yaml   # Helm charts, pinned versions
 │   └── stream-kubenex.yaml
 ├── platform/                      # settings for each tool
 │   ├── metallb/                   # kustomization.yaml (vendor YAML) + IP pool
 │   ├── jenkins/ headlamp/         # values.yaml for the Helm charts
 │   ├── tailscale-operator/        # values.yaml + ingresses.yaml (the tailnet names)
+│   ├── cert-manager/              # values.yaml + the *.amanhogan.com certificate
+│   ├── traefik/                   # Traefik settings + routes (the amanhogan.com names)
 │   ├── registry/ cloudflare/      # plain YAML
 │   └── k3s/                       # node config files, copied to the VMs by hand
 ├── apps/                          # your own apps, built with Kustomize

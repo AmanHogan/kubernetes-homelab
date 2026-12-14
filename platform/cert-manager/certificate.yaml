@@ -1,0 +1,49 @@
+# One certificate for every name under amanhogan.com. Let's Encrypt gives it
+# after cert-manager puts a short-lived proof record in Cloudflare DNS. Nothing
+# in the cluster has to be open to the internet for this.
+#
+# cert-manager needs a Cloudflare API token that can edit DNS for amanhogan.com
+# only. Make the Secret by hand. It never goes in git:
+#
+#   kubectl create secret generic cloudflare-api-token -n cert-manager \
+#     --from-literal=api-token=<token>
+#
+# The token needs Zone > DNS > Edit and Zone > Zone > Read, for this zone only,
+# and no end date: cert-manager uses it again for every renewal.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+  annotations:
+    # Wait until cert-manager itself is ready.
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-account-key
+    solvers:
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cloudflare-api-token
+              key: api-token
+        selector:
+          dnsZones: [amanhogan.com]
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-amanhogan-com
+  # Traefik runs here, and it must be able to read the certificate.
+  namespace: kube-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  secretName: wildcard-amanhogan-com-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt
+  dnsNames: ["*.amanhogan.com"]

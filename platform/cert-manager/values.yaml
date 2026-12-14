@@ -1,0 +1,24 @@
+# cert-manager Helm values. ArgoCD installs the chart with this file
+# (argocd-apps/cert-manager.yaml: chart v1.21.3, namespace cert-manager).
+crds:
+  enabled: true
+  # Keep the certificates if someone removes the chart.
+  keep: true
+
+# Ask public DNS servers if the proof record is visible, not the home router.
+extraArgs:
+  - --dns01-recursive-nameservers-only
+  - --dns01-recursive-nameservers=1.1.1.1:53,8.8.8.8:53
+
+# A one-time install check. ArgoCD already checks the pods.
+startupapicheck:
+  enabled: false
+
+resources:
+  requests: {cpu: 10m, memory: 64Mi}
+webhook:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+cainjector:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
