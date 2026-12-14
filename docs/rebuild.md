@@ -141,7 +141,7 @@ kubectl patch svc argocd-server -n argocd \
   -p '{"spec":{"type":"NodePort","ports":[{"name":"https","port":443,"nodePort":30789}]}}'
 
 # Namespaces for the Secrets below. ArgoCD takes them over later.
-for ns in cicd cloudflare stream; do kubectl create namespace $ns; done
+for ns in cicd cloudflare stream tailscale; do kubectl create namespace $ns; done
 
 # Secrets, from the archive. secrets.json also holds the secrets of apps that
 # are torn down. kubectl prints "namespaces ... not found" for those and still
@@ -153,7 +153,12 @@ kubectl apply -f bootstrap/root-app.yaml
 ```
 
 If `secrets.json` has no `cicd/jenkins` Secret (archives made before
-2026-12-08), make one. The command is in `platform/jenkins/values.yaml`.
+2026-12-08), make one. The command is in `platform/jenkins/values.yaml`. If it
+has no `tailscale/operator-oauth` Secret, see roadmap Phase 7, steps 3 and 4.
+
+Before you apply the starting file, delete the old `argocd`, `jenkins`,
+`headlamp`, `stream` and `tailscale-operator` machines in the Tailscale admin
+page. If you do not, the new ones get names like `jenkins-1`.
 
 Each Application deploys one part:
 
@@ -165,6 +170,7 @@ Each Application deploys one part:
 | `headlamp` | Headlamp on NodePort 32526 | Helm chart 0.42.0 + `platform/headlamp/` |
 | `cloudflared` | Cloudflare tunnel | `platform/cloudflare/` |
 | `stream-kubenex` | The stream app | `apps/stream-kubenex/overlays/prod` |
+| `tailscale-operator` | Tailnet names with HTTPS for ArgoCD, Jenkins, Headlamp and the stream app | Helm chart 1.106.5 + `platform/tailscale-operator/` |
 
 All Applications sync by themselves. On a new cluster some fail at first
 (for example, MetalLB's IP pool before its webhook is up, or Services that

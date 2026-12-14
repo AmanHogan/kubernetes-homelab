@@ -304,27 +304,41 @@ Done when: a test pod that requests the GPU starts on k3s-agent-2 and sees
 
 ### Phase 7: Tailscale operator
 
-1. **Browser (Tailscale admin)**: turn on MagicDNS and HTTPS certificates.
-   Create an OAuth client for the operator.
-2. **Mac**: create the OAuth Secret by hand. It never goes in git:
+Result: `https://jenkins.<tailnet>.ts.net` and the same for `argocd`,
+`headlamp` and `stream`, with no port numbers, on every device that runs
+Tailscale. The files are ready: `argocd-apps/tailscale-operator.yaml` and
+`platform/tailscale-operator/`. Do the steps in this order.
+
+1. **Browser (Tailscale admin, DNS page)**: check that MagicDNS is on, and turn
+   on HTTPS certificates. To change the tailnet name, do it before this: the
+   certificates contain it. Certificate names are public, the services are not.
+2. **Browser (Tailscale admin, Access controls page)**: add the two tags to the
+   policy file. Keep what is already there.
+
+   ```json
+   "tagOwners": {
+     "tag:k8s-operator": ["autogroup:admin"],
+     "tag:k8s":          ["tag:k8s-operator"],
+   },
+   ```
+
+3. **Browser (Tailscale admin, Trust credentials page)**: create an OAuth
+   credential with Read and Write on **Services**, **Devices > Core** and
+   **Keys > Auth Keys**, and the tag `tag:k8s-operator`.
+4. **Mac**: make the Secret by hand. It never goes in git. The second command
+   asks for the ID and the secret, so they do not stay in the shell history:
 
    ```bash
    kubectl create namespace tailscale
-   kubectl create secret generic operator-oauth -n tailscale \
-     --from-literal=client_id=<id> --from-literal=client_secret=<secret>
+   read "ID?Client ID: " && read -s "SECRET?Client secret: " && kubectl create secret generic operator-oauth -n tailscale --from-literal=client_id="$ID" --from-literal=client_secret="$SECRET"; unset ID SECRET
    ```
 
-   Then add `argocd-apps/tailscale-operator.yaml`: the official chart
-   (`https://pkgs.tailscale.com/helmcharts`, chart `tailscale-operator`,
-   pinned version, for example `1.106.4`) with
-   `platform/tailscale-operator/values.yaml`. Leave `oauth.clientId` and
-   `oauth.clientSecret` empty: the chart then reads the `operator-oauth`
-   Secret. Push.
-3. **Mac**: expose a test service with an Ingress of class `tailscale`.
-   Try it with `kubectl apply`, then delete it; the real ones come in
-   Phases 8 and 9, in git.
+5. **Mac**: commit and push. ArgoCD installs the operator and the four names.
 
-Done when: a phone on cellular opens `https://<test-name>.<tailnet>.ts.net`.
+To add a name later, add a block to `platform/tailscale-operator/ingresses.yaml`.
+
+Done when: `tailscale-operator` is Synced and Healthy in ArgoCD, and a phone on
+cellular with Tailscale on opens `https://jenkins.<tailnet>.ts.net`.
 
 ### Phase 8: Jellyfin
 

@@ -1,0 +1,76 @@
+# The names on your tailnet. Each Ingress gives one service the address
+# https://<host>.<your tailnet>.ts.net, where <host> is the name under "tls".
+# Only devices on your tailnet can open them. To add a service, copy a block.
+#
+# - ingressClassName: tailscale  the Tailscale operator handles it, not Traefik.
+# - http-redirect                http://<host> goes to the HTTPS address, so you
+#                                can type only "jenkins/" in the browser.
+# - Never add tailscale.com/funnel here: it makes the service public.
+#
+# The old addresses (NodePorts and 192.168.4.x) keep working.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd-tailscale
+  namespace: argocd
+  annotations:
+    tailscale.com/http-redirect: "true"
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: argocd-server
+      # Port 443: ArgoCD answers port 80 with a redirect, which would loop. The
+      # operator accepts ArgoCD's self-signed certificate on this port.
+      port: {number: 443}
+  tls:
+    - hosts: [argocd]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: jenkins-tailscale
+  namespace: cicd
+  annotations:
+    tailscale.com/http-redirect: "true"
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: jenkins
+      port: {number: 8080}
+  tls:
+    - hosts: [jenkins]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: headlamp-tailscale
+  namespace: kube-system
+  annotations:
+    tailscale.com/http-redirect: "true"
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: headlamp
+      port: {number: 80}
+  tls:
+    - hosts: [headlamp]
+---
+# The web page only. The Roku cannot use Tailscale: it keeps http://192.168.4.247.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: stream-tailscale
+  namespace: stream
+  annotations:
+    tailscale.com/http-redirect: "true"
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: stream
+      port: {number: 80}
+  tls:
+    - hosts: [stream]

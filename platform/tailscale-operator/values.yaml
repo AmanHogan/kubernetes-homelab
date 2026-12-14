@@ -1,0 +1,14 @@
+# Tailscale operator Helm values. ArgoCD installs the chart with this file
+# (argocd-apps/tailscale-operator.yaml: chart tailscale-operator 1.106.5,
+# namespace tailscale).
+#
+# oauth.clientId and oauth.clientSecret are left out on purpose. The chart then
+# reads the Secret "operator-oauth" (keys client_id and client_secret), made by
+# hand, never from git.
+operatorConfig:
+  # The operator's own name in the Tailscale machines list.
+  hostname: tailscale-operator
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi

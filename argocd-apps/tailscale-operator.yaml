@@ -1,0 +1,40 @@
+# Tailscale operator. It gives services in the cluster their own name on your
+# tailnet (your private Tailscale network), with HTTPS and no port number. The
+# official Helm chart, a pinned version, our settings file, and the list of names.
+#
+# Before the first sync, make the Secret "operator-oauth" by hand. See
+# docs/roadmap.md, Phase 7. Without it the operator pod waits and does not start.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tailscale-operator
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://pkgs.tailscale.com/helmcharts
+      chart: tailscale-operator
+      targetRevision: 1.106.5
+      helm:
+        releaseName: tailscale-operator
+        valueFiles:
+          - $values/platform/tailscale-operator/values.yaml
+    # This repo: the settings file ($values) and the list of names.
+    - repoURL: https://github.com/AmanHogan/kubernetes-homelab.git
+      targetRevision: master
+      ref: values
+      path: platform/tailscale-operator
+      directory:
+        include: ingresses.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tailscale
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # Some of the chart's CRDs are very large. Server-side apply avoids the
+      # size limit of a normal apply.
+      - ServerSideApply=true

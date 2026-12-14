@@ -117,7 +117,7 @@ starting file by hand, `bootstrap/root-app.yaml`. It points ArgoCD at
 
 | Kind | Source | Examples |
 |---|---|---|
-| Other people's software | Official Helm chart, pinned version, settings in `platform/<tool>/values.yaml` | Jenkins, Headlamp |
+| Other people's software | Official Helm chart, pinned version, settings in `platform/<tool>/values.yaml` | Jenkins, Headlamp, Tailscale operator |
 | Other people's software where the chart does not fit | Kustomize over the vendor's own YAML, pinned by version | MetalLB |
 | Plain YAML for a tool | `platform/<tool>/` | registry, Cloudflare tunnel |
 | Your own apps | Kustomize: `apps/<app>/base/` + `apps/<app>/overlays/prod/` | stream-kubenex |
@@ -210,11 +210,12 @@ kubernetes-homelab/
 │   └── root-app.yaml              # the starting file: apply once, ArgoCD does the rest
 ├── argocd-apps/                   # one ArgoCD Application per tool or app
 │   ├── metallb.yaml registry.yaml cloudflared.yaml
-│   ├── jenkins.yaml headlamp.yaml # Helm charts, pinned versions
+│   ├── jenkins.yaml headlamp.yaml tailscale-operator.yaml   # Helm charts, pinned versions
 │   └── stream-kubenex.yaml
 ├── platform/                      # settings for each tool
 │   ├── metallb/                   # kustomization.yaml (vendor YAML) + IP pool
 │   ├── jenkins/ headlamp/         # values.yaml for the Helm charts
+│   ├── tailscale-operator/        # values.yaml + ingresses.yaml (the tailnet names)
 │   ├── registry/ cloudflare/      # plain YAML
 │   └── k3s/                       # node config files, copied to the VMs by hand
 ├── apps/                          # your own apps, built with Kustomize
