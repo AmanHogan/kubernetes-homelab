@@ -52,7 +52,7 @@ opens them for editing.
 |---|---|---|
 | `stream` | stream-kubenex: nginx + FastAPI/yt-dlp app, one pod pinned to k3s-agent-2 | `http://192.168.4.247` (LAN, for the Roku) · `https://stream.amanhogan.com` |
 | `cicd` | Jenkins (Helm chart 5.9.25, installed by ArgoCD) | `https://jenkins.amanhogan.com` · `http://100.112.249.53:30300` · LB `192.168.4.246` |
-| `cicd` | Docker registry (plain HTTP) | `192.168.4.245:5001` |
+| `cicd` | Docker registry (plain HTTP, no password) | `192.168.4.245:5001`, open to the cluster only |
 | `argocd` | ArgoCD v3.4.3. Installs everything in `argocd-apps/` from one starting file, `bootstrap/root-app.yaml` | `https://argocd.amanhogan.com` · `https://100.112.249.53:30789` |
 | `cloudflare` | cloudflared tunnel | outbound only |
 | `kube-system` | Headlamp (Helm chart, installed by ArgoCD), Traefik (the private `*.amanhogan.com` names, see `platform/traefik/`), CoreDNS, local-path, metrics-server | Headlamp `https://headlamp.amanhogan.com` · `http://100.112.249.53:32526` |

@@ -1,7 +1,11 @@
 # In-cluster Docker registry (registry:2) for the k3s data platform.
 # Stores images built by Jenkins; pulled by k3s when deploying.
-# Exposed via MetalLB on a pinned IP so both VMs can hardcode it in
+# Exposed via MetalLB on a pinned IP so all three VMs can hardcode it in
 # /etc/rancher/k3s/registries.yaml.
+#
+# It has no password, so the Service below lets in only the cluster: the 3 nodes
+# (they pull images) and the pods (Jenkins builds push images). To use it from the
+# Mac: kubectl port-forward -n cicd svc/registry 5001:5001
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -66,9 +70,20 @@ metadata:
   namespace: cicd
   labels:
     app: registry
+  annotations:
+    # A normal apply keeps the old NodePort open, and the address list below does
+    # not protect a NodePort. Replace removes it.
+    argocd.argoproj.io/sync-options: Replace=true
 spec:
   type: LoadBalancer
   loadBalancerIP: 192.168.4.245
+  allocateLoadBalancerNodePorts: false
+  # Everyone else is refused. If you add a node, add its address here.
+  loadBalancerSourceRanges:
+    - 192.168.4.220/32  # k3s-server
+    - 192.168.4.221/32  # k3s-agent
+    - 192.168.4.222/32  # k3s-agent-2
+    - 10.42.0.0/16      # pods
   selector:
     app: registry
   ports:

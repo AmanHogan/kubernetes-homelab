@@ -84,6 +84,20 @@ on **every** VM. Copy `platform/k3s/server-config.yaml` to
 
 Install Tailscale on each VM (`setup-log.md` Phase 1, Step 7).
 
+**SSH with keys only.** Do this on the 3 VMs and the 3 Proxmox hosts, **from the
+Mac**, after the names in `~/.ssh/config` work. First copy the key (it asks for
+the password one last time), then turn passwords off:
+
+```bash
+for h in server agent-1 agent-2 pve1 pve2 pve3; do ssh-copy-id -i ~/.ssh/id_ed25519.pub $h; done
+for h in server agent-1 agent-2; do ssh -t -o PasswordAuthentication=no $h "printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/10-keys-only.conf >/dev/null && sudo sshd -t && sudo systemctl reload ssh && sudo sshd -T | grep -i ^passwordauth"; done
+for h in pve1 pve2 pve3; do ssh -o PasswordAuthentication=no $h "printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' > /etc/ssh/sshd_config.d/10-keys-only.conf && sshd -t && systemctl reload ssh && sshd -T | grep -i ^passwordauth"; done
+```
+
+Each host must print `passwordauthentication no`. If you lose the key, log in with
+the password on the Proxmox web page (**Shell** for a host, **Console** for a VM)
+and delete that file.
+
 ## 2. k3s
 
 Set `node-ip` in **one place only**: the install flag below. If it is also in
