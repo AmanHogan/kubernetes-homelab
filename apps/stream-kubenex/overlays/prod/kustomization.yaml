@@ -15,6 +15,6 @@ labels:
     environment: prod
 images:
 - name: 192.168.4.245:5001/stream-kubenex
-  newTag: 15-7b8b098
+  newTag: 17-c7c393a
 - name: 192.168.4.245:5001/stream-kubenex-web
-  newTag: 16-8c38afa
+  newTag: 17-c7c393a
