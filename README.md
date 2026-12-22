@@ -135,7 +135,7 @@ To add something, add a file to `argocd-apps/` and push. Nobody runs
 
 The plan is in [`docs/roadmap.md`](docs/roadmap.md): a portfolio on
 Cloudflare Pages, then a NAS that only stores files (UGREEN DH4300 Plus,
-2 × 4 TB mirror) with NFS shares for the cluster and VM backups. The cluster
+2 × 8 TB mirror) with NFS shares for the cluster and VM backups. The cluster
 runs the apps: Jellyfin (on the Intel GPU of k3s-agent-2) and a private drive
 (OpenCloud with Keycloak, plus a Python companion service). Remote access
 uses Tailscale only. Phase 2 (ArgoCD installs everything) was done on

@@ -1,0 +1,53 @@
+# The Kubenex web app (Next.js, from frontend/ in the stream-kubenex repo).
+# It serves only pages and scripts. The browser calls /api and loads /media from
+# the same address; nginx in the stream pod sends those to FastAPI and the disk,
+# and everything else here (see nginx/default.conf).
+#
+# Stateless, so it runs on any node and updates without downtime. A web-only
+# deploy never restarts the stream pod (uploads keep running).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stream-web
+  namespace: stream
+  labels: {app: stream-web}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: stream-web}
+  template:
+    metadata:
+      labels: {app: stream-web}
+    spec:
+      containers:
+        - name: web
+          # The tag is set in overlays/prod (Jenkins changes it there).
+          image: 192.168.4.245:5001/stream-kubenex-web
+          ports: [{containerPort: 3000}]
+          env:
+            # Kubernetes sets HOSTNAME to the pod name; Next.js would listen only on that.
+            - {name: HOSTNAME, value: "0.0.0.0"}
+          readinessProbe:
+            httpGet: {path: /login, port: 3000}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /login, port: 3000}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests: {cpu: 20m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stream-web
+  namespace: stream
+spec:
+  selector: {app: stream-web}
+  ports:
+    - {name: http, port: 3000, targetPort: 3000}

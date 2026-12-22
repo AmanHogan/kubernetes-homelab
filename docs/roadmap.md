@@ -12,7 +12,8 @@ own, so you can stop after any phase.
 |---|---|---|
 | Layout | **The NAS stores files. The cluster runs the apps.** | Storage and compute stay separate, as in a company data center. You learn more Kubernetes, and the NAS can be cheaper. |
 | Portfolio | Static site on **Cloudflare Pages** at `amanhogan.com` | Free and global. It stays up when the homelab is down. |
-| NAS | **UGREEN DH4300 Plus** (4 bays), UGREEN's own OS (UGOS Pro), **2 × 4 TB WD Red Plus (WD40EFPX), new**, mirrored (RAID 1) | About $790. 4 TB usable. Two empty bays to grow. Shares folders over NFS. |
+| NAS | **UGREEN DH4300 Plus** (4 bays), UGREEN's own OS (UGOS Pro), **2 × 8 TB WD Red Plus (WD80EFPX), new**, mirrored (RAID 1) | About $1,050–1,150. 8 TB usable, two empty bays to grow. Changed from 2 × 4 TB on 2026-12-19: movies, shows, photos, device backups and old games could reach 2.5–5 TB in 5 years, and 8 TB drives cost the same per TB. Shares folders over NFS. |
+| Irreplaceable files | **A second copy on the 1 TB SSD**, once the videos move off it (Phase 8) | The mirror protects against a dead drive, not against deleting a file by mistake. Photos, code and device backups cannot be downloaded again. |
 | Media | **Jellyfin on the cluster**, with video conversion on the Intel GPU of k3s-agent-2 | The mini PCs have Intel Quick Sync. The NAS chip is ARM, which is less proven for Jellyfin. |
 | Private drive | **OpenCloud** + **Keycloak**, plus a small **Python companion service** | Accounts per person, apps for desktop and phone. You build only the part you want to learn. |
 | Remote access | **Tailscale only** for the drive and Jellyfin | Fast (direct WireGuard). Cloudflare rules forbid serving video through a free plan. |
@@ -40,7 +41,7 @@ k3s-agent-2) is down. The NAS keeps your files safe either way.
 | 0. Checks and cleanup | Known upload speed and NAT type. No stale Cloudflare routes. | $0 | 1 evening |
 | 1. Portfolio | `https://amanhogan.com` served by Cloudflare Pages, updated on `git push` | $0 | 1–2 weekends |
 | 2. GitOps layout (**done 2026-12-08**) | ArgoCD installs everything from git, from one starting file | $0 | 1 evening |
-| 3. Buy the NAS | DH4300 Plus and 2 × 4 TB disks on the switch | about $790 | 1 order |
+| 3. Buy the NAS | DH4300 Plus and 2 × 8 TB disks on the switch | about $1,050–1,150 | 1 order |
 | 4. NAS setup | A mirrored pool with NFS shares for media, k8s, and backups | $0 | 1 evening |
 | 5. Cluster storage and backups | StorageClass `nfs-nas`. Proxmox VM backups on the NAS. | $0 | 1 weekend |
 | 6. GPU for the cluster | k3s-agent-2 sees the Intel GPU; pods can request it | $0 | 1 weekend |
@@ -210,15 +211,29 @@ and a Jenkins build changes the stream app without any hand step.
 
 | Item | Model | About |
 |---|---|---|
-| NAS | **UGREEN DH4300 Plus**, diskless (no drives included) | $400 |
-| Disks | 2 × **WD Red Plus 4 TB, WD40EFPX**, new, sold by the retailer or WD | $390 |
-| **Total** | | **$790** |
+| Item | Model | Price on 2026-12-18 |
+|---|---|---|
+| NAS | **UGREEN DH4300 Plus**, diskless (no drives included) | $373.99 at UGREEN's store (list $439.99; $340–350 on Black Friday) |
+| Disks | 2 × **WD Red Plus 8 TB, WD80EFPX**, new | $374.99 each at Newegg, $339.99 with a promo code; $389.99 each at WD |
+| **Total** | | **about $1,050–1,150** plus tax |
 
-- Check the drive model number: WD**40**EFPX is the 4 TB drive. WD20EFRX is
-  the 2 TB drive.
-- Do not buy "renewed" or "recertified" drives, or drives from third-party
-  sellers.
+- Check the drive model number: **WD80EFPX** is the 8 TB WD Red Plus. WD80EAAZ
+  is a WD Blue (a desktop drive) and WD8005FFBX is a WD Red Pro; neither is the
+  one to buy.
+- Buy from the store itself: "Sold and shipped by Newegg", or WD's own store.
+  No marketplace sellers, and no "renewed" or "recertified" drives.
+- Optional: buy one drive from each store. Drives from the same batch can share
+  a defect, so two batches lower the small chance that both fail together.
+- You can also buy one drive now and the second one within a few months. See
+  Phase 4, step 4. Until the second drive is in, keep only files you can
+  download again on the NAS.
+- Note each store's return deadline (about 30 days), and keep the receipts and
+  serial numbers. After the return window, WD's 3-year warranty applies.
 - Connect the NAS to a free GS308E port.
+
+Why 8 TB: hard drive prices are high because of demand from AI data centers,
+and most forecasts expect that to last through 2027. Waiting would save little,
+and 8 TB drives cost the same per TB as 4 TB drives.
 
 Facts checked 2026-12-06: the DH4300 Plus has a Rockchip RK3588C (ARM),
 8 GB RAM (soldered), one 2.5 GbE port, and runs Docker. UGOS Pro shares
@@ -229,9 +244,20 @@ over SMB and NFS. It has no iSCSI and no VMs; this plan needs neither.
 1. Set up the NAS with the UGREEN app or browser. Update UGOS Pro first.
 2. Give it a static LAN IP outside the hosts (`.210–.222`) and MetalLB
    (`.240–.250`), for example `192.168.4.230`. Reserve it in the eero app.
-3. Create one storage pool as **RAID 1** with the two 4 TB disks. The first
-   sync takes many hours; let it finish.
-4. Create shared folders:
+3. **Test each drive before you use it.** Look at the box first: a drive should
+   come in proper padding. In the Storage app, run the **full (extended) SMART
+   test** on each drive, not the quick one. On 8 TB it takes about 12–16 hours.
+   If a drive shows errors, return it to the store instead of using the warranty.
+4. Create one storage pool as **RAID 1** with the two 8 TB disks. The first sync
+   takes many hours; let it finish.
+
+   If you start with one drive: make the pool **Basic**. When the second drive
+   is in and has passed step 3, open **Storage** > **Storage Pool & Volume**,
+   click **···** on the pool, and choose **Change RAID type** > **RAID 1**. The
+   files stay usable while it copies, but slower. The second drive must be 8 TB
+   or bigger. (UGREEN's help page:
+   https://support.ugnas.com/detail/article/en-US/392)
+5. Create shared folders:
 
    | Folder | Use | NFS clients |
    |---|---|---|
@@ -239,17 +265,21 @@ over SMB and NFS. It has no iSCSI and no VMs; this plan needs neither.
    | `k8s` | Volumes for the cluster (OpenCloud data) | k3s VMs |
    | `backups` | Proxmox vzdump files, `archive.sh` output | Proxmox hosts (`192.168.4.210–212`), Mac |
 
-5. Turn on the NFS service. Give each share access for its clients only.
-6. Turn on SMART tests and alerts. If UGOS offers snapshots for these
+6. Turn on the NFS service. Give each share access for its clients only.
+7. Turn on scheduled SMART tests and alerts (email or the UGREEN app), so you
+   hear about a failing drive the same day. If UGOS offers snapshots for these
    folders, turn them on for `k8s` and `backups`.
-7. Optional: phone photo backup in the UGREEN app. It runs on the NAS, so
+8. Optional: phone photo backup in the UGREEN app. It runs on the NAS, so
    it keeps working when the cluster is down.
 
-Done when: the pool shows healthy, and the Mac copies a test file to
-`media` over SMB.
+Done when: both drives passed the full SMART test, the pool shows healthy, and
+the Mac copies a test file to `media` over SMB. Then fill it with files you can
+download again first, and let it run for a couple of weeks: most drives that
+fail early fail in this time, while you can still return them.
 
-Upgrade path, for later: add two more disks in the empty bays, or replace
-the 4 TB disks one at a time with bigger ones. Check UGOS's own steps
+Upgrade path, for later: add two more disks of the same size as each other in
+the empty bays, as a second RAID 1 pool. Or replace the 8 TB disks one at a time
+with bigger ones. Check UGOS's own steps
 before you do either.
 
 ### Phase 5: Cluster storage and backups
@@ -364,6 +394,14 @@ cellular with Tailscale on opens `https://jenkins.<tailnet>.ts.net`.
    per person.
 6. Optional: point stream-kubenex downloads at the `media` share, so they
    show up in Jellyfin. The 1 TB USB SSD then becomes free.
+8. **The SSD becomes the second copy of irreplaceable files.** Delete the
+   `stream-media` PV and its data only after the videos are on the NAS and play
+   in Jellyfin. Move the SSD from pve3 to a USB port on the NAS. In UGOS, set a
+   scheduled backup (weekly or daily) of the irreplaceable folders (photos,
+   code, device backups) to the SSD, and keep old versions. 1 TB is enough for
+   these; movies and shows do not go on it. This copy is in the same rack, so it
+   does not protect against fire or theft: for that, add the off-site copy from
+   Phase 5, step 7.
 7. Add `argocd-apps/jellyfin.yaml` (path `apps/jellyfin/overlays/prod`,
    automated sync) and push. ArgoCD deploys it.
 
