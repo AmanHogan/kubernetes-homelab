@@ -17,4 +17,4 @@ images:
 - name: 192.168.4.245:5001/stream-kubenex
   newTag: 17-c7c393a
 - name: 192.168.4.245:5001/stream-kubenex-web
-  newTag: 17-c7c393a
+  newTag: 18-c9996f0
